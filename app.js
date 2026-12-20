@@ -1,5 +1,6 @@
 import { ART } from './art.js';
 import { CART } from './cart.js';
+import { SKILLS, byId, check } from './mathgen.js';
 
 const SUPABASE_URL = 'https://bwkmdrxypsizbmscdlta.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_1P7n0sB-Ak1B0jlApU7HjA_NMpdRhOX';
@@ -197,7 +198,7 @@ async function askTutor(kid, subject, messages, convo) {
 function bubble(box, who, text) { const d = document.createElement('div'); d.className = 'msg ' + (who === 'user' ? 'k' : 't'); d.textContent = text; box.append(d); box.scrollTop = box.scrollHeight; return d; }
 
 /* ---------- Aden dashboard ---------- */
-const mission = [['Warm-up', 'Mental math', 0], ['Math', 'Borrowing from the tens', 'lesson'], ['Reading', 'Read a book for 15 minutes', 0, 1], ['Explore', 'Ask a curiosity question', 'explore'], ['Game', 'Pattern Quest', 0]];
+const mission = [['Warm-up', 'Mental math', 0], ['Math', 'Next math lesson', 'math'], ['Reading', 'Read a book for 15 minutes', 0, 1], ['Explore', 'Ask a curiosity question', 'explore'], ['Game', 'Pattern Quest', 0]];
 $('apath').innerHTML = mission.map(m => `<button class="step ${m[3] ? 'off' : ''}" ${m[2] ? `data-go="${m[2]}"` : `data-soon="${m[0]}: ${m[1]}"`}><small>${m[0]}${m[3] ? ' · offline' : ''}</small>${m[1]}</button>`).join('');
 const subs = [['', 'Mathematics', 'math', '#ff7b54'], ['', 'English & Reading', 0, '#4ea8ff'], ['', 'Science', 0, '#2ec4b6'], ['', 'World', 0, '#43aa8b'], ['', 'Coding & Tech', 0, '#7b61ff'], ['', 'Logic & Puzzles', 0, '#f15bb5'], ['', 'Creativity', 0, '#ff9f1c'], ['', 'Life Skills', 0, '#80b918'], ['', 'Tiếng Việt', 0, '#e63946'], ['', 'Daily Exploration', 'explore', '#3a86ff'], ['', 'My Projects', 0, '#fb8500'], ['', 'Game Arcade', 0, '#9b5de5']];
 $('asubs').innerHTML = subs.map(s => `<button class="sub" style="background:${s[3]}" ${s[2] ? `data-go="${s[2]}"` : `data-soon="${s[1]}"`}><svg class="art" viewBox="0 0 100 100" aria-hidden="true" font-family="Figtree,sans-serif">${ART[s[1]]}</svg><span>${s[1]}</span><div class="p"><b style="width:0%"></b></div></button>`).join('');
@@ -208,53 +209,80 @@ async function loadAden() {
   const n = (data || []).length;
   $('astars').textContent = `⭐ ${n} star${n === 1 ? '' : 's'} this week`;
   if (n) $('anewest').textContent = '⭐ ' + data[0].label;
+  const pm = await mathProgress();
+  if (Object.keys(pm).length) { const nx = nextSkill(pm); $('cont1').textContent = 'Next up in Math'; $('cont2').textContent = nx.name; $('cont3').textContent = `Grade ${nx.grade} · ${STAGES[pm[nx.id] || 1]}`; $('contgo').textContent = 'Continue →'; }
 }
 
 /* ---------- Math page ---------- */
-const topics = ['Number sense', 'Place value', 'Addition & subtraction', 'Multiplication & division', 'Fractions', 'Geometry', 'Measurement', 'Money', 'Time', 'Patterns', 'Word problems', 'Mental math', 'Logical reasoning'];
+async function mathProgress() {
+  const { data } = await sb.from('skill_progress').select('skill_id,stage').eq('child_id', S.kids.aden.id).like('skill_id', 'A.MA.%');
+  return Object.fromEntries((data || []).map(p => [p.skill_id, p.stage]));
+}
+function nextSkill(pm) { return SKILLS.find(s => (pm[s.id] || 1) < 4) || SKILLS.find(s => (pm[s.id] || 1) < 5) || SKILLS[SKILLS.length - 1]; }
 async function loadMath() {
-  const child = S.kids.aden;
-  const { data } = await sb.from('skill_progress').select('stage').eq('child_id', child.id).eq('skill_id', 'A.MA.3.02').maybeSingle();
-  const st = data ? data.stage : 1;
-  $('mtopics').innerHTML = topics.map(t => t === 'Addition & subtraction'
-    ? `<button class="topic" data-go="lesson"><span><b>${t}</b><br><small>Borrowing from the tens</small></span><span class="stage" style="background:#ffd166;color:#14213d">${STAGES[st]}</span></button>`
-    : `<button class="topic" data-soon="${t} lessons"><span><b>${t}</b></span><span class="stage" style="background:#e8eef8;color:#14213d">Coming soon</span></button>`).join('');
+  const pm = await mathProgress(), next = nextSkill(pm), placed = Object.keys(pm).length > 0;
+  const grades = [...new Set(SKILLS.map(s => s.grade))];
+  $('mtopics').innerHTML = `<button class="topic" data-placement="1" style="border-color:#ffd166"><span><b>${placed ? 'Retake the placement check' : 'Start with the placement check'}</b><br><small>About 10 minutes. Finds your starting level.</small></span><span class="stage" style="background:#ffd166;color:#14213d">Placement</span></button>` +
+    grades.map(g => `<h2 style="margin:18px 0 6px;font-size:20px">Grade ${g}</h2>` + SKILLS.filter(s => s.grade === g).map(s => {
+      const st = pm[s.id] || 1, isNext = s.id === next.id;
+      return `<button class="topic" data-skill="${s.id}" style="${isNext ? 'border-color:#ff8a3d' : ''}"><span><b>${esc(s.name)}</b><br><small>${esc(s.strand)}${isNext ? ' · next up' : ''}</small></span><span class="stage" style="background:${st === 5 ? '#80ed99' : st >= 3 ? '#ffd166' : '#e8eef8'};color:#14213d">${STAGES[st]}</span></button>`;
+    }).join('')).join('');
 }
+$('mtopics').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.placement) { S.lessonMode = 'placement'; go('lesson'); }
+  else if (b.dataset.skill) { S.lessonMode = 'lesson'; S.lessonSkill = b.dataset.skill; go('lesson'); }
+});
+$('contgo').onclick = async () => {
+  const pm = await mathProgress();
+  if (!Object.keys(pm).length) S.lessonMode = 'placement'; else { S.lessonMode = 'lesson'; S.lessonSkill = nextSkill(pm).id; }
+  go('lesson');
+};
 
-/* ---------- Aden lesson ---------- */
-function makeProblems() {
-  const out = [];
-  while (out.length < 5) { const a = 31 + Math.floor(Math.random() * 68), b = 12 + Math.floor(Math.random() * (a - 20)); if (a % 10 < b % 10 && a - b > 5) out.push([a, b]); }
-  return out;
-}
-let lq = [], li = 0, hints = 0, lres = [], lconvo = {}, lmsgs = [];
+/* ---------- Aden lesson and placement ---------- */
+let lq = [], li = 0, hints = 0, lres = [], lconvo = {}, lmsgs = [], plc = null;
 function startLesson() {
-  lq = makeProblems(); li = 0; lres = []; lconvo = {}; lmsgs = [];
+  li = 0; lres = []; lconvo = {}; lmsgs = []; checking = false;
   $('chat').innerHTML = ''; bubble($('chat'), 'assistant', "Hi Aden! I'm your math tutor, and I'm an AI. Stuck? Ask me, and I'll give you a clue, not the answer.");
+  if (S.lessonMode === 'placement') {
+    plc = { idx: 0, fails: 0, passed: [], firstGap: null };
+    names.lesson = 'Placement check';
+    lq = placementSet();
+  } else {
+    plc = null;
+    const sk = byId[S.lessonSkill] || SKILLS[0];
+    names.lesson = sk.name;
+    lq = Array.from({ length: 5 }, () => ({ skill: sk, q: sk.make() }));
+  }
+  const cr = document.querySelector('#crumbs span'); if (cr) cr.textContent = names.lesson;
   drawL();
 }
+function placementSet() { const sk = SKILLS[plc.idx]; return [{ skill: sk, q: sk.make() }, { skill: sk, q: sk.make() }]; }
 function drawL() {
-  const [a, b] = lq[li]; hints = 0;
-  $('lprob').textContent = `${a} − ${b}`; $('lnum').textContent = li + 1;
-  $('lin').value = ''; $('lfb').textContent = ''; $('lhb').style.display = 'none'; $('lhb').innerHTML = '';
+  const { skill, q } = lq[li]; hints = 0;
+  $('ltag').textContent = `${plc ? 'Placement · ' : ''}Grade ${skill.grade} · ${skill.name}`;
+  $('lprob').textContent = q.text; $('lnum').textContent = li + 1; $('ltot').textContent = lq.length;
+  $('lin').value = ''; $('lin').setAttribute('inputmode', q.fraction || ['A.MA.6.02', 'A.MA.7.01'].includes(skill.id) ? 'text' : 'numeric');
+  $('lfb').textContent = q.fraction ? 'Type your answer like 7/6.' : ''; $('lhb').style.display = 'none'; $('lhb').innerHTML = '';
   $('lbar').innerHTML = lq.map((_, i) => `<i class="${i < li ? 'd' : i === li ? 'c' : ''}"></i>`).join('');
+  $('lhint').hidden = !!plc;
+  $('lin').focus();
 }
-function hintText(a, b) {
-  const at = Math.floor(a / 10), ao = a % 10, bo = b % 10;
-  if (hints === 1) return `Look at the ones: can you take ${bo} away from ${ao}?`;
-  if (hints === 2) return `Not enough ones! Break one ten into 10 ones. Now ${a} is ${at - 1} tens and ${ao + 10} ones.<div class="blocks"><div>${'<span class="ten"></span>'.repeat(at - 1)}</div><div>${'<span class="one"></span>'.repeat(ao + 10)}</div></div>`;
-  return `${ao + 10} − ${bo} = ${ao + 10 - bo} ones. Now do the tens: ${at - 1} − ${Math.floor(b / 10)}.`;
-}
-$('lhint').onclick = () => { const [a, b] = lq[li]; if (hints < 3) hints++; $('lhb').style.display = 'block'; $('lhb').innerHTML = `<b>Hint ${hints} of 3:</b> ` + hintText(a, b); };
+$('lhint').onclick = () => {
+  const { q } = lq[li]; if (hints < 3) hints++;
+  $('lhb').style.display = 'block'; $('lhb').innerHTML = `<b>Hint ${hints} of 3:</b> ${esc(q.hints[hints - 1])}`;
+  if (q.blocks && hints === 2) $('lhb').insertAdjacentHTML('beforeend', `<div class="blocks"><div>${'<span class="ten"></span>'.repeat(q.blocks.tens)}</div><div>${'<span class="one"></span>'.repeat(q.blocks.ones)}</div></div>`);
+};
 let checking = false;
 async function checkL() {
   if (checking || li >= lq.length) return;
-  const [a, b] = lq[li]; const v = $('lin').value.trim(); if (!v) return;
-  const correct = Number(v) === a - b;
-  const mistake = correct ? null : Number(v) === a + b ? 'added-instead' : (Number(v) - (a - b)) === 10 ? 'forgot-to-regroup' : 'other';
+  const { skill, q } = lq[li]; const v = $('lin').value.trim(); if (!v) return;
+  const res = check(q, v);
+  if (res.unreadable) { $('lfb').textContent = q.fraction ? 'Type a fraction like 7/6.' : 'Type a number.'; return; }
   checking = true;
-  recordAttempt('aden', 'A.MA.3.02', null, { a, b, op: '-' }, v, correct, hints, mistake);
-  if (correct) {
+  await recordAttempt('aden', skill.id, null, { text: q.text }, v, res.ok, hints, res.ok ? null : 'wrong');
+  if (plc) return placementStep(res.ok);
+  if (res.ok) {
     lres.push(hints);
     $('lfb').textContent = hints ? `Correct! You used ${hints} hint${hints > 1 ? 's' : ''}. Nice persistence.` : 'Correct, no hints! ⭐';
     setTimeout(async () => {
@@ -264,23 +292,48 @@ async function checkL() {
         $('lbar').innerHTML = lq.map(() => '<i class="d"></i>').join(''); $('lprob').textContent = 'Lesson done!';
         const clean = lres.filter(h => h === 0).length;
         $('lfb').textContent = `${clean} of 5 without hints. Practice again on another day to move toward Mastered.`;
-        await giveStar('aden', 'Finished a subtraction lesson', clean >= 4 ? 'mastery' : 'effort');
+        await giveStar('aden', `Finished: ${skill.name}`, clean >= 4 ? 'mastery' : 'effort');
       }
-    }, 1300);
+    }, 1200);
   } else {
     checking = false;
-    $('lfb').textContent = mistake === 'added-instead' ? 'That looks like you added. Check the sign!' : mistake === 'forgot-to-regroup' ? 'Close! Did you remember to borrow from the tens?' : 'Not quite. Try a hint, or ask the tutor.';
+    $('lfb').textContent = `Not quite. Try again, use a hint, or ask the tutor.`;
   }
 }
+async function placementStep(ok) {
+  lres.push(ok);
+  $('lfb').textContent = ok ? 'Got it!' : 'OK, noted.';
+  setTimeout(async () => {
+    li++; checking = false;
+    if (li < lq.length) { drawL(); return; }
+    const sk = SKILLS[plc.idx], passed = lres.every(Boolean);
+    if (passed) {
+      plc.passed.push(sk.name); plc.fails = 0;
+      await sb.from('skill_progress').upsert({ child_id: S.kids.aden.id, skill_id: sk.id, stage: 4, last_practiced: today(), updated_at: new Date().toISOString() });
+    } else { plc.fails++; if (!plc.firstGap) plc.firstGap = sk; }
+    plc.idx++; lres = []; li = 0;
+    if (plc.idx >= SKILLS.length || plc.fails >= 2) return finishPlacement();
+    lq = placementSet(); drawL();
+  }, 700);
+}
+async function finishPlacement() {
+  const start = plc.firstGap || SKILLS[SKILLS.length - 1];
+  $('lbar').innerHTML = ''; $('lprob').textContent = 'Placement done!';
+  $('ltag').textContent = 'Placement check';
+  $('lfb').textContent = `You already know ${plc.passed.length} skill${plc.passed.length === 1 ? '' : 's'}. Your starting point: ${start.name} (Grade ${start.grade}).`;
+  await giveStar('aden', 'Finished the placement check', 'effort');
+  S.lessonMode = 'lesson'; S.lessonSkill = start.id; plc = null;
+}
 $('lcheck').onclick = checkL; $('lin').addEventListener('keydown', e => { if (e.key === 'Enter') checkL(); });
-const quick = ['Why do I need to borrow?', 'Can you give me a clue?', 'Is there another way?'];
+const quick = ['Can you give me a clue?', 'Why does this work?', 'Is there another way?'];
 $('chips').innerHTML = quick.map(q => `<button type="button" data-q="${esc(q)}">${esc(q)}</button>`).join('');
 $('chips').addEventListener('click', e => { const b = e.target.closest('button'); if (b) sendLessonQ(b.dataset.q); });
 $('tform').addEventListener('submit', e => { e.preventDefault(); const q = $('tin').value.trim(); if (q) { $('tin').value = ''; sendLessonQ(q); } });
 async function sendLessonQ(q) {
-  const [a, b] = lq[Math.min(li, lq.length - 1)] || [0, 0];
+  const cur = lq[Math.min(li, lq.length - 1)];
   bubble($('chat'), 'user', q);
-  lmsgs.push({ role: 'user', content: `(Current problem: ${a} − ${b}. Hints shown so far: ${hints}.) ${q}` });
+  const ctx = cur ? `(Current problem: ${cur.q.text}. Skill: ${cur.skill.name}, grade ${cur.skill.grade}. Hints shown so far: ${hints}.${plc ? ' This is a placement check: do not help solve it, just encourage.' : ''})` : '';
+  lmsgs.push({ role: 'user', content: `${ctx} ${q}` });
   const wait = bubble($('chat'), 'assistant', '…');
   const reply = await askTutor('aden', 'math', lmsgs, lconvo);
   wait.textContent = reply; lmsgs.push({ role: 'assistant', content: reply });

@@ -124,8 +124,8 @@ h1,h2{line-height:1.08;margin:0}
     <div class="agrid">
       <div style="display:grid;gap:16px">
         <section class="panel cont">
-          <div><small>Continue where you left off</small><big>Subtraction · Borrowing from the tens</big><small>Lesson 2 of 4 · Mathematics · Grade 3</small></div>
-          <button class="go" data-go="lesson">Continue →</button>
+          <div><small id="cont1">Next up in Math</small><big id="cont2">Take the placement check</big><small id="cont3">Find your starting level</small></div>
+          <button class="go" id="contgo">Start →</button>
         </section>
         <section class="panel">
           <h2>Today's mission</h2>
@@ -309,7 +309,7 @@ h1,h2{line-height:1.08;margin:0}
   <div class="lbar" id="lbar"></div>
   <div class="lgrid">
     <section class="panel">
-      <div class="tag">Grade 3 · Subtract with regrouping · Question <span id="lnum">1</span> of 5</div>
+      <div class="tag"><span id="ltag"></span> · Question <span id="lnum">1</span> of <span id="ltot">5</span></div>
       <div class="prob" id="lprob">52 − 17</div>
       <div class="ans"><input id="lin" inputmode="numeric" aria-label="Your answer" autocomplete="off"><button class="go" id="lcheck">Check</button></div>
       <div style="text-align:center;margin-top:12px"><button class="go" id="lhint" style="background:#bfe3ff;box-shadow:0 4px 0 #7cc6ff">💡 Hint</button></div>
