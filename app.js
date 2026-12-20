@@ -46,7 +46,7 @@ function show(v) {
   else {
     if (v === 'login' || v === 'setup') v = 'home';
     if (parentViews.includes(v) && !S.parentOK) v = 'pin';
-    if (kidOf[v] && !S.kidOK[kidOf[v]]) { S.pendingView = v; v = 'kpin'; }
+    if (v === 'kpin') v = 'home';
   }
   document.querySelectorAll('.view').forEach(e => e.classList.toggle('on', e.id === v));
   const chain = []; let c = v; while (c) { chain.unshift(c); c = parentOf[c]; }
@@ -97,15 +97,14 @@ async function loadFamily() {
 
 $('sform').addEventListener('submit', async e => {
   e.preventDefault(); $('serr').textContent = '';
-  const pp = $('spp').value, ap = $('sap').value, cp = $('scp').value, cap = Number($('scap').value);
-  if (!/^\d{4}$/.test(pp) || !/^\d{3}$/.test(ap) || !/^\d{3}$/.test(cp)) { $('serr').textContent = 'Use 4 digits for the parent PIN and 3 digits for each child.'; return; }
-  if (ap === cp) { $('serr').textContent = 'Give Aden and Chloe different numbers.'; return; }
+  const pp = $('spp').value, cap = Number($('scap').value);
+  if (!/^\d{4}$/.test(pp)) { $('serr').textContent = 'Use 4 digits for the parent PIN.'; return; }
   const { data: fam, error } = await sb.from('families').insert({ name: 'Dinh family', monthly_ai_cap_usd: cap }).select().single();
   if (error) { $('serr').textContent = 'Could not save. ' + error.message; return; }
   await sb.from('families').update({ parent_pin_hash: await sha(fam.id + ':parent:' + pp) }).eq('id', fam.id);
   const { error: e2 } = await sb.from('children').insert([
-    { family_id: fam.id, first_name: 'Aden', avatar: 'astronaut', interface: 'explorer', pin_hash: await sha(fam.id + ':kid:' + ap) },
-    { family_id: fam.id, first_name: 'Chloe', avatar: 'bunny', interface: 'meadow', pin_hash: await sha(fam.id + ':kid:' + cp) }]);
+    { family_id: fam.id, first_name: 'Aden', avatar: 'astronaut', interface: 'explorer' },
+    { family_id: fam.id, first_name: 'Chloe', avatar: 'bunny', interface: 'meadow' }]);
   if (e2) { $('serr').textContent = 'Could not save the children. ' + e2.message; return; }
   await loadFamily(); go('home');
 });
@@ -501,7 +500,7 @@ async function loadSettings() {
   $('capin').value = Number(S.family.monthly_ai_cap_usd);
   $('acctmail').textContent = 'Signed in as ' + (S.session.user.email || '');
   $('kidset').innerHTML = '<h2>AI tutor</h2>' + ['aden', 'chloe'].filter(k => S.kids[k]).map(k => `<label style="display:flex;gap:10px;align-items:center;margin:10px 0"><input type="checkbox" data-ai="${k}" ${S.kids[k].ai_enabled ? 'checked' : ''} style="width:22px;height:22px"> ${esc(S.kids[k].first_name)}'s tutor is on</label>`).join('');
-  $('pinwho').innerHTML = '<option value="parent">Parent (4 digits)</option>' + ['aden', 'chloe'].filter(k => S.kids[k]).map(k => `<option value="${k}">${esc(S.kids[k].first_name)} (3 digits)</option>`).join('');
+  $('pinwho').innerHTML = '<option value="parent">Parent (4 digits)</option>';
 }
 $('kidset').addEventListener('change', async e => {
   const k = e.target.dataset.ai; if (!k) return;

@@ -455,10 +455,8 @@ h1,h2{line-height:1.08;margin:0}
 <main class="view wrap" id="setup">
   <form class="card" id="sform">
     <h2>Welcome! Let's set up</h2>
-    <p class="note">These numbers keep each profile and the parent area separate. Only digits.</p>
+    <p class="note">The parent PIN keeps the grown-up area separate from the kids. Only digits.</p>
     <label for="spp">Parent PIN (4 digits)</label><input id="spp" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required>
-    <label for="sap">Aden's secret number (3 digits)</label><input id="sap" inputmode="numeric" pattern="[0-9]{3}" maxlength="3" required>
-    <label for="scp">Chloe's secret number (3 digits)</label><input id="scp" inputmode="numeric" pattern="[0-9]{3}" maxlength="3" required>
     <label for="scap">Monthly AI spending cap (US dollars)</label><input id="scap" type="number" min="1" max="100" step="1" value="10" required>
     <div class="row"><button class="btn">Save and start</button></div>
     <div class="err" id="serr" role="alert"></div>
@@ -469,7 +467,7 @@ h1,h2{line-height:1.08;margin:0}
   <div class="setgrid">
     <form class="kid" id="capform"><h2>AI spending cap</h2><p class="note">The tutor rests for the month once this is reached.</p><label>Monthly cap (US dollars) <input id="capin" type="number" min="1" max="100" step="1"></label><div class="row"><button class="btn">Save</button></div><div class="err" id="caperr"></div></form>
     <div class="kid" id="kidset"></div>
-    <form class="kid" id="pinform"><h2>Change a PIN</h2><label>Whose <select id="pinwho"><option value="parent">Parent (4 digits)</option></select></label><label>New number <input id="pinnew" inputmode="numeric" maxlength="4"></label><div class="row"><button class="btn">Save</button></div><div class="err" id="pinerr"></div></form>
+    <form class="kid" id="pinform"><h2>Change the parent PIN</h2><label>Whose <select id="pinwho"><option value="parent">Parent (4 digits)</option></select></label><label>New number <input id="pinnew" inputmode="numeric" maxlength="4"></label><div class="row"><button class="btn">Save</button></div><div class="err" id="pinerr"></div></form>
     <div class="kid"><h2>Account</h2><p class="note" id="acctmail"></p><div class="row"><button class="btn alt" id="signout">Sign out on this device</button></div></div>
   </div>
 </main>
