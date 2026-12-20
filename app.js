@@ -1,0 +1,487 @@
+import { ART } from './art.js';
+import { CART } from './cart.js';
+
+const SUPABASE_URL = 'https://bwkmdrxypsizbmscdlta.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_1P7n0sB-Ak1B0jlApU7HjA_NMpdRhOX';
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+const $ = id => document.getElementById(id);
+const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const dayOf = iso => { const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const device = () => (/iPad|Macintosh/.test(navigator.userAgent) && 'ontouchend' in document) ? 'iPad' : 'computer';
+
+async function sha(text) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+const say = (t, lang) => {
+  try {
+    if (!t || !window.speechSynthesis) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(t);
+    u.rate = lang ? 0.85 : 0.9; u.pitch = lang ? 1 : 1.15; if (lang) u.lang = lang;
+    speechSynthesis.speak(u);
+  } catch (e) { /* speech not available */ }
+};
+
+/* ---------- state ---------- */
+const S = { session: null, family: null, kids: {}, parentOK: false, kidOK: {}, pendingView: 'aden' };
+
+/* ---------- routing ---------- */
+const names = { home: 'Home', aden: "Aden's Academy", math: 'Mathematics', lesson: 'Borrowing from the tens', progress: 'My skills', explore: 'Daily Exploration',
+  chloe: "Chloe's Academy", cact: 'Letters', ccount: 'Numbers', viet: 'Tiếng Việt', family: 'Family Lab', pin: 'Grown-ups', parent: 'Parent Center',
+  report: 'Tutor summaries', settings: 'Settings', kpin: 'Secret number', login: 'Sign in', setup: 'Setup' };
+const parentOf = { aden: 'home', math: 'aden', lesson: 'math', progress: 'aden', explore: 'aden', chloe: 'home', cact: 'chloe', ccount: 'chloe', viet: 'chloe',
+  family: 'home', pin: 'home', parent: 'home', report: 'parent', settings: 'parent', kpin: 'home' };
+const kidOf = { aden: 'aden', math: 'aden', lesson: 'aden', progress: 'aden', explore: 'aden', chloe: 'chloe', cact: 'chloe', ccount: 'chloe', viet: 'chloe' };
+const parentViews = ['parent', 'report', 'settings'];
+
+function show(v) {
+  if (!names[v]) v = 'home';
+  if (!S.session) v = 'login';
+  else if (!S.family) v = 'setup';
+  else {
+    if (v === 'login' || v === 'setup') v = 'home';
+    if (parentViews.includes(v) && !S.parentOK) v = 'pin';
+    if (kidOf[v] && !S.kidOK[kidOf[v]]) { S.pendingView = v; v = 'kpin'; }
+  }
+  document.querySelectorAll('.view').forEach(e => e.classList.toggle('on', e.id === v));
+  const chain = []; let c = v; while (c) { chain.unshift(c); c = parentOf[c]; }
+  $('crumbs').innerHTML = (v === 'login' || v === 'setup') ? '' : chain.map((k, i) => i < chain.length - 1 ? `<button data-go="${k}">${names[k]}</button> ›` : `<span>${names[k]}</span>`).join(' ');
+  const start = { kpin: startKpin, pin: resetPin, lesson: startLesson, viet: startViet, cact: startLetters, ccount: startCount, aden: loadAden, progress: loadProgress,
+    math: loadMath, parent: loadParent, report: loadReport, settings: loadSettings, explore: startExplore };
+  if (start[v]) start[v]();
+  window.scrollTo(0, 0);
+}
+function go(v) { if (location.hash === '#' + v) show(v); else location.hash = v; }
+
+function soon(t) { $('soonp').textContent = t + ' is coming in a later update.'; $('soon').classList.add('on'); $('soonx').focus(); }
+$('soonx').onclick = () => $('soon').classList.remove('on');
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.say) say(b.dataset.say);
+  if (b.dataset.go) go(b.dataset.go);
+  else if (b.dataset.soon) soon(b.dataset.soon);
+});
+let lastHover = null;
+document.addEventListener('mouseover', e => { const b = e.target.closest('#chloe button,#cact button,#ccount button'); if (b && b.dataset.say && b !== lastHover) { lastHover = b; say(b.dataset.say); } });
+
+/* ---------- auth ---------- */
+$('lform').addEventListener('submit', async e => {
+  e.preventDefault(); $('lerr').textContent = '';
+  const { error } = await sb.auth.signInWithPassword({ email: $('lemail').value.trim(), password: $('lpass').value });
+  if (error) $('lerr').textContent = error.message === 'Email not confirmed' ? 'Please click the confirmation link we emailed you, then sign in.' : 'That email or password did not work.';
+});
+$('lcreate').onclick = async () => {
+  $('lerr').textContent = '';
+  const email = $('lemail').value.trim(), password = $('lpass').value;
+  if (!email || password.length < 8) { $('lerr').textContent = 'Enter your email and a password of at least 8 characters.'; return; }
+  const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin } });
+  if (error) $('lerr').textContent = error.message;
+  else if (!data.session) $('lerr').textContent = 'Check your email and click the confirmation link, then come back and sign in.';
+};
+$('signout').onclick = async () => { await sb.auth.signOut(); S.parentOK = false; S.kidOK = {}; go('login'); };
+
+async function loadFamily() {
+  const { data: fam } = await sb.from('families').select('*').maybeSingle();
+  S.family = fam || null; S.kids = {};
+  if (fam) {
+    const { data: kids } = await sb.from('children').select('*').order('created_at');
+    (kids || []).forEach(k => { S.kids[k.interface === 'explorer' ? 'aden' : 'chloe'] = k; });
+  }
+}
+
+$('sform').addEventListener('submit', async e => {
+  e.preventDefault(); $('serr').textContent = '';
+  const pp = $('spp').value, ap = $('sap').value, cp = $('scp').value, cap = Number($('scap').value);
+  if (!/^\d{4}$/.test(pp) || !/^\d{3}$/.test(ap) || !/^\d{3}$/.test(cp)) { $('serr').textContent = 'Use 4 digits for the parent PIN and 3 digits for each child.'; return; }
+  if (ap === cp) { $('serr').textContent = 'Give Aden and Chloe different numbers.'; return; }
+  const { data: fam, error } = await sb.from('families').insert({ name: 'Dinh family', monthly_ai_cap_usd: cap }).select().single();
+  if (error) { $('serr').textContent = 'Could not save. ' + error.message; return; }
+  await sb.from('families').update({ parent_pin_hash: await sha(fam.id + ':parent:' + pp) }).eq('id', fam.id);
+  const { error: e2 } = await sb.from('children').insert([
+    { family_id: fam.id, first_name: 'Aden', avatar: 'astronaut', interface: 'explorer', pin_hash: await sha(fam.id + ':kid:' + ap) },
+    { family_id: fam.id, first_name: 'Chloe', avatar: 'bunny', interface: 'meadow', pin_hash: await sha(fam.id + ':kid:' + cp) }]);
+  if (e2) { $('serr').textContent = 'Could not save the children. ' + e2.message; return; }
+  await loadFamily(); go('home');
+});
+
+/* ---------- parent PIN ---------- */
+let pin = '';
+function resetPin() { pin = ''; drawPin(); $('pmsg').textContent = ''; }
+function drawPin() { [...$('pdots').children].forEach((d, i) => d.classList.toggle('f', i < pin.length)); }
+$('keys').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9, '⌫', 0, '✓'].map(k => `<button data-k="${k}" aria-label="${k === '⌫' ? 'Delete' : k === '✓' ? 'Enter' : k}">${k}</button>`).join('');
+$('keys').addEventListener('click', async e => {
+  const k = e.target.closest('button')?.dataset.k; if (k === undefined) return;
+  if (k === '⌫') { pin = pin.slice(0, -1); drawPin(); return; }
+  if (k !== '✓' && pin.length < 4) { pin += k; drawPin(); }
+  if (pin.length === 4) {
+    const ok = (await sha(S.family.id + ':parent:' + pin)) === S.family.parent_pin_hash;
+    if (ok) { S.parentOK = true; parentTimer(); go('parent'); return; }
+    $('pmsg').textContent = 'That PIN is not right.'; pin = ''; setTimeout(drawPin, 250);
+  }
+});
+let ptimer;
+function parentTimer() { clearTimeout(ptimer); ptimer = setTimeout(() => { S.parentOK = false; if (parentViews.some(v => $(v).classList.contains('on'))) go('home'); }, 10 * 60 * 1000); }
+document.addEventListener('pointerdown', () => { if (S.parentOK) parentTimer(); });
+
+/* ---------- child PIN ---------- */
+let kp = '';
+function startKpin() {
+  const k = kidOf[S.pendingView] || 'aden'; kp = '';
+  $('kpin').className = 'view on k-' + k; $('khi').textContent = k === 'aden' ? 'Hi Aden!' : 'Hi Chloe!'; $('ksub').textContent = 'Type your secret number'; drawK();
+  if (k === 'chloe') setTimeout(() => say('Hi Chloe! Type your secret number'), 200);
+}
+function drawK() { [...$('kdots').children].forEach((d, i) => d.classList.toggle('f', i < kp.length)); }
+$('kkeys').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9, '⌫', 0, '↩'].map(k => `<button data-kk="${k}" aria-label="${k === '⌫' ? 'Delete' : k === '↩' ? 'Back home' : k}">${k}</button>`).join('');
+$('kkeys').addEventListener('click', async e => {
+  const k = e.target.closest('button')?.dataset.kk; if (k === undefined) return;
+  const who = kidOf[S.pendingView] || 'aden';
+  if (k === '↩') { go('home'); return; }
+  if (k === '⌫') { kp = kp.slice(0, -1); drawK(); return; }
+  if (who === 'chloe') say(String(k));
+  kp += k; drawK();
+  if (kp.length === 3) {
+    const ok = S.kids[who] && (await sha(S.family.id + ':kid:' + kp)) === S.kids[who].pin_hash;
+    if (ok) { S.kidOK = { [who]: true }; const t = S.pendingView; setTimeout(() => go(t), 200); }
+    else { $('ksub').textContent = 'Oops, try again'; if (who === 'chloe') say('Oops, try again'); kp = ''; setTimeout(drawK, 300); }
+  }
+});
+
+/* ---------- progress engine ---------- */
+async function recordAttempt(kid, skillId, lessonId, question, answer, correct, hints, mistake) {
+  const child = S.kids[kid]; if (!child) return;
+  const { error } = await sb.from('attempts').insert({ child_id: child.id, skill_id: skillId, lesson_id: lessonId, question, answer: String(answer), correct, hints_used: hints || 0, mistake_tag: mistake || null, device: device() });
+  if (error) { netNote('Progress could not be saved. Check the internet connection.'); return; }
+  await updateProgress(child.id, skillId);
+}
+async function updateProgress(childId, skillId) {
+  const { data } = await sb.from('attempts').select('correct,hints_used,created_at').eq('child_id', childId).eq('skill_id', skillId).order('created_at', { ascending: false }).limit(300);
+  const rows = data || [];
+  const days = {};
+  rows.forEach(r => { const d = dayOf(r.created_at); (days[d] ||= { n: 0, c: 0, h: 0 }); days[d].n++; if (r.correct) days[d].c++; days[d].h += r.hints_used; });
+  const list = Object.values(days);
+  const good70 = list.filter(d => d.n >= 3 && d.c / d.n >= 0.7).length;
+  const good85 = list.filter(d => d.n >= 3 && d.c / d.n >= 0.85 && d.h / d.n <= 1).length;
+  let stage = rows.length ? 2 : 1;
+  if (rows.some(r => r.correct)) stage = 3;
+  if (good70 >= 2) stage = 4;
+  if (good85 >= 3) stage = 5;
+  const next = new Date(); next.setDate(next.getDate() + (stage === 5 ? 7 : 1));
+  await sb.from('skill_progress').upsert({ child_id: childId, skill_id: skillId, stage, correct_days: good85, last_practiced: today(),
+    next_review: `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}-${String(next.getDate()).padStart(2, '0')}`, updated_at: new Date().toISOString() });
+}
+async function giveStar(kid, label, reason) {
+  const child = S.kids[kid]; if (!child) return;
+  await sb.from('rewards').insert({ child_id: child.id, kind: 'star', label, reason });
+}
+function netNote(t) { const n = $('netnote'); n.textContent = t; n.hidden = false; setTimeout(() => { n.hidden = true; }, 6000); }
+const STAGES = ['', 'Not started', 'Introduced', 'Learning', 'Practicing', 'Mastered'];
+
+/* ---------- tutor ---------- */
+async function askTutor(kid, subject, messages, convo) {
+  const child = S.kids[kid];
+  const { data: { session } } = await sb.auth.getSession();
+  try {
+    const r = await fetch('/api/tutor', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
+      body: JSON.stringify({ mode: 'chat', childId: child.id, subject, messages, conversationId: convo.id || null }) });
+    const j = await r.json().catch(() => ({}));
+    if (j.conversationId) convo.id = j.conversationId;
+    if (!r.ok) return j.reply || 'Your tutor is resting right now. Let\'s keep practicing, and try again later!';
+    return j.reply;
+  } catch (e) { return 'I can\'t reach the internet right now. Let\'s try again in a moment.'; }
+}
+function bubble(box, who, text) { const d = document.createElement('div'); d.className = 'msg ' + (who === 'user' ? 'k' : 't'); d.textContent = text; box.append(d); box.scrollTop = box.scrollHeight; return d; }
+
+/* ---------- Aden dashboard ---------- */
+const mission = [['Warm-up', 'Mental math', 0], ['Math', 'Borrowing from the tens', 'lesson'], ['Reading', 'Read a book for 15 minutes', 0, 1], ['Explore', 'Ask a curiosity question', 'explore'], ['Game', 'Pattern Quest', 0]];
+$('apath').innerHTML = mission.map(m => `<button class="step ${m[3] ? 'off' : ''}" ${m[2] ? `data-go="${m[2]}"` : `data-soon="${m[0]}: ${m[1]}"`}><small>${m[0]}${m[3] ? ' · offline' : ''}</small>${m[1]}</button>`).join('');
+const subs = [['', 'Mathematics', 'math', '#ff7b54'], ['', 'English & Reading', 0, '#4ea8ff'], ['', 'Science', 0, '#2ec4b6'], ['', 'World', 0, '#43aa8b'], ['', 'Coding & Tech', 0, '#7b61ff'], ['', 'Logic & Puzzles', 0, '#f15bb5'], ['', 'Creativity', 0, '#ff9f1c'], ['', 'Life Skills', 0, '#80b918'], ['', 'Tiếng Việt', 0, '#e63946'], ['', 'Daily Exploration', 'explore', '#3a86ff'], ['', 'My Projects', 0, '#fb8500'], ['', 'Game Arcade', 0, '#9b5de5']];
+$('asubs').innerHTML = subs.map(s => `<button class="sub" style="background:${s[3]}" ${s[2] ? `data-go="${s[2]}"` : `data-soon="${s[1]}"`}><svg class="art" viewBox="0 0 100 100" aria-hidden="true" font-family="Figtree,sans-serif">${ART[s[1]]}</svg><span>${s[1]}</span><div class="p"><b style="width:0%"></b></div></button>`).join('');
+async function loadAden() {
+  const child = S.kids.aden; if (!child) return;
+  const week = new Date(); week.setDate(week.getDate() - 7);
+  const { data } = await sb.from('rewards').select('label,created_at').eq('child_id', child.id).gte('created_at', week.toISOString()).order('created_at', { ascending: false });
+  const n = (data || []).length;
+  $('astars').textContent = `⭐ ${n} star${n === 1 ? '' : 's'} this week`;
+  if (n) $('anewest').textContent = '⭐ ' + data[0].label;
+}
+
+/* ---------- Math page ---------- */
+const topics = ['Number sense', 'Place value', 'Addition & subtraction', 'Multiplication & division', 'Fractions', 'Geometry', 'Measurement', 'Money', 'Time', 'Patterns', 'Word problems', 'Mental math', 'Logical reasoning'];
+async function loadMath() {
+  const child = S.kids.aden;
+  const { data } = await sb.from('skill_progress').select('stage').eq('child_id', child.id).eq('skill_id', 'A.MA.3.02').maybeSingle();
+  const st = data ? data.stage : 1;
+  $('mtopics').innerHTML = topics.map(t => t === 'Addition & subtraction'
+    ? `<button class="topic" data-go="lesson"><span><b>${t}</b><br><small>Borrowing from the tens</small></span><span class="stage" style="background:#ffd166;color:#14213d">${STAGES[st]}</span></button>`
+    : `<button class="topic" data-soon="${t} lessons"><span><b>${t}</b></span><span class="stage" style="background:#e8eef8;color:#14213d">Coming soon</span></button>`).join('');
+}
+
+/* ---------- Aden lesson ---------- */
+function makeProblems() {
+  const out = [];
+  while (out.length < 5) { const a = 31 + Math.floor(Math.random() * 68), b = 12 + Math.floor(Math.random() * (a - 20)); if (a % 10 < b % 10 && a - b > 5) out.push([a, b]); }
+  return out;
+}
+let lq = [], li = 0, hints = 0, lres = [], lconvo = {}, lmsgs = [];
+function startLesson() {
+  lq = makeProblems(); li = 0; lres = []; lconvo = {}; lmsgs = [];
+  $('chat').innerHTML = ''; bubble($('chat'), 'assistant', "Hi Aden! I'm your math tutor, and I'm an AI. Stuck? Ask me, and I'll give you a clue, not the answer.");
+  drawL();
+}
+function drawL() {
+  const [a, b] = lq[li]; hints = 0;
+  $('lprob').textContent = `${a} − ${b}`; $('lnum').textContent = li + 1;
+  $('lin').value = ''; $('lfb').textContent = ''; $('lhb').style.display = 'none'; $('lhb').innerHTML = '';
+  $('lbar').innerHTML = lq.map((_, i) => `<i class="${i < li ? 'd' : i === li ? 'c' : ''}"></i>`).join('');
+}
+function hintText(a, b) {
+  const at = Math.floor(a / 10), ao = a % 10, bo = b % 10;
+  if (hints === 1) return `Look at the ones: can you take ${bo} away from ${ao}?`;
+  if (hints === 2) return `Not enough ones! Break one ten into 10 ones. Now ${a} is ${at - 1} tens and ${ao + 10} ones.<div class="blocks"><div>${'<span class="ten"></span>'.repeat(at - 1)}</div><div>${'<span class="one"></span>'.repeat(ao + 10)}</div></div>`;
+  return `${ao + 10} − ${bo} = ${ao + 10 - bo} ones. Now do the tens: ${at - 1} − ${Math.floor(b / 10)}.`;
+}
+$('lhint').onclick = () => { const [a, b] = lq[li]; if (hints < 3) hints++; $('lhb').style.display = 'block'; $('lhb').innerHTML = `<b>Hint ${hints} of 3:</b> ` + hintText(a, b); };
+let checking = false;
+async function checkL() {
+  if (checking || li >= lq.length) return;
+  const [a, b] = lq[li]; const v = $('lin').value.trim(); if (!v) return;
+  const correct = Number(v) === a - b;
+  const mistake = correct ? null : Number(v) === a + b ? 'added-instead' : (Number(v) - (a - b)) === 10 ? 'forgot-to-regroup' : 'other';
+  checking = true;
+  recordAttempt('aden', 'A.MA.3.02', null, { a, b, op: '-' }, v, correct, hints, mistake);
+  if (correct) {
+    lres.push(hints);
+    $('lfb').textContent = hints ? `Correct! You used ${hints} hint${hints > 1 ? 's' : ''}. Nice persistence.` : 'Correct, no hints! ⭐';
+    setTimeout(async () => {
+      li++; checking = false;
+      if (li < lq.length) drawL();
+      else {
+        $('lbar').innerHTML = lq.map(() => '<i class="d"></i>').join(''); $('lprob').textContent = 'Lesson done!';
+        const clean = lres.filter(h => h === 0).length;
+        $('lfb').textContent = `${clean} of 5 without hints. Practice again on another day to move toward Mastered.`;
+        await giveStar('aden', 'Finished a subtraction lesson', clean >= 4 ? 'mastery' : 'effort');
+      }
+    }, 1300);
+  } else {
+    checking = false;
+    $('lfb').textContent = mistake === 'added-instead' ? 'That looks like you added. Check the sign!' : mistake === 'forgot-to-regroup' ? 'Close! Did you remember to borrow from the tens?' : 'Not quite. Try a hint, or ask the tutor.';
+  }
+}
+$('lcheck').onclick = checkL; $('lin').addEventListener('keydown', e => { if (e.key === 'Enter') checkL(); });
+const quick = ['Why do I need to borrow?', 'Can you give me a clue?', 'Is there another way?'];
+$('chips').innerHTML = quick.map(q => `<button type="button" data-q="${esc(q)}">${esc(q)}</button>`).join('');
+$('chips').addEventListener('click', e => { const b = e.target.closest('button'); if (b) sendLessonQ(b.dataset.q); });
+$('tform').addEventListener('submit', e => { e.preventDefault(); const q = $('tin').value.trim(); if (q) { $('tin').value = ''; sendLessonQ(q); } });
+async function sendLessonQ(q) {
+  const [a, b] = lq[Math.min(li, lq.length - 1)] || [0, 0];
+  bubble($('chat'), 'user', q);
+  lmsgs.push({ role: 'user', content: `(Current problem: ${a} − ${b}. Hints shown so far: ${hints}.) ${q}` });
+  const wait = bubble($('chat'), 'assistant', '…');
+  const reply = await askTutor('aden', 'math', lmsgs, lconvo);
+  wait.textContent = reply; lmsgs.push({ role: 'assistant', content: reply });
+}
+
+/* ---------- Daily Exploration ---------- */
+let xconvo = {}, xmsgs = [];
+function startExplore() {
+  if (xmsgs.length) return;
+  $('xchat').innerHTML = ''; bubble($('xchat'), 'assistant', "Hi Aden! I'm your explorer guide, and I'm an AI. What are you curious about today?");
+}
+$('xform').addEventListener('submit', async e => {
+  e.preventDefault(); const q = $('xin').value.trim(); if (!q) return; $('xin').value = '';
+  bubble($('xchat'), 'user', q); xmsgs.push({ role: 'user', content: q });
+  const wait = bubble($('xchat'), 'assistant', '…');
+  const reply = await askTutor('aden', 'exploration', xmsgs, xconvo);
+  wait.textContent = reply; xmsgs.push({ role: 'assistant', content: reply });
+});
+
+/* ---------- Aden skills page ---------- */
+async function loadProgress() {
+  const child = S.kids.aden;
+  const [{ data: skills }, { data: prog }] = await Promise.all([
+    sb.from('skills').select('id,subject,name,grade_level').in('subject', ['Math', 'Vietnamese']),
+    sb.from('skill_progress').select('skill_id,stage,correct_days').eq('child_id', child.id)]);
+  const pm = Object.fromEntries((prog || []).map(p => [p.skill_id, p]));
+  const groups = {};
+  (skills || []).forEach(s => (groups[s.subject] ||= []).push(s));
+  $('strands').innerHTML = Object.entries(groups).map(([g, list]) => `<section class="panel"><h2>${esc(g)}</h2>${list.map(s => {
+    const p = pm[s.id] || { stage: 1, correct_days: 0 };
+    return `<div class="srow"><span>${esc(s.name)}<br><small class="tag">Grade ${esc(s.grade_level)}</small></span><span class="gb ${p.stage < 5 ? 'lo' : ''}">${STAGES[p.stage]}</span><div class="sbar"><b style="width:${p.stage * 20}%"></b></div></div>`;
+  }).join('')}</section>`).join('') || '<p>No skills yet.</p>';
+}
+
+/* ---------- Chloe ---------- */
+const cd = [['Letters', '#ff8fab', 'cact'], ['Numbers', '#7cc6ff', 'ccount'], ['Shapes & Colors', '#ffc94d'], ['Words & Feelings', '#c9a7ff'], ['World & Animals', '#6fd6a0'], ['Stories & Songs', '#ff9f80'], ['Tiếng Việt', '#ff6b6b', 'viet']];
+$('cdoors').innerHTML = cd.map(d => `<button class="cdoor" style="background:${d[1]}" data-say="${d[0]}" ${d[2] ? `data-go="${d[2]}"` : `data-soon="${d[0]}"`}><svg class="cart" viewBox="0 0 100 100" aria-hidden="true" font-family="Fredoka,sans-serif">${CART[d[0] === 'Tiếng Việt' ? 'Languages' : d[0]]}</svg>${d[0]}</button>`).join('');
+
+const LETTERS = 'ABCDEFGHIJKLMNOPRSTW'.split('');
+const pick = (arr, n, not) => { const out = []; while (out.length < n) { const x = arr[Math.floor(Math.random() * arr.length)]; if (x !== not && !out.includes(x)) out.push(x); } return out; };
+let qs = [], qi = 0, locked = false, tries = 0;
+function startLetters() { qs = pick(LETTERS, 4).map(t => [t, [t, ...pick(LETTERS, 2, t)].sort(() => Math.random() - 0.5)]); qi = 0; drawQ(); }
+function drawQ() {
+  locked = false; tries = 0; const [t, opts] = qs[qi];
+  $('qtext').textContent = `Find the letter ${t}`; $('again').dataset.say = `Find the letter ${t}`;
+  $('opts').innerHTML = opts.map(o => `<button class="opt" data-l="${o}" aria-label="Letter ${o}">${o}</button>`).join('');
+  $('fb').textContent = ''; $('dots').innerHTML = qs.map((_, i) => `<i class="${i < qi ? 'd' : ''}"></i>`).join('');
+  setTimeout(() => say(`Find the letter ${t}`), 250);
+}
+$('opts').addEventListener('click', e => {
+  const b = e.target.closest('.opt'); if (!b || locked) return;
+  const want = qs[qi][0], ok = b.dataset.l === want;
+  if (tries === 0) recordAttempt('chloe', 'C.LE.PK.01', null, { find: want }, b.dataset.l, ok, 0, ok ? null : 'chose-' + b.dataset.l);
+  tries++;
+  if (ok) {
+    locked = true; b.classList.add('yes'); $('fb').textContent = 'Yay! 🌟'; say(`Yes! That's ${want}!`);
+    setTimeout(() => { qi++; if (qi < qs.length) drawQ(); else { $('qtext').textContent = 'All done!'; $('opts').innerHTML = ''; $('fb').textContent = 'You earned a sticker ⭐'; $('dots').innerHTML = qs.map(() => '<i class="d"></i>').join(''); say('All done! You earned a sticker!'); giveStar('chloe', 'Letter hunt', 'effort'); } }, 1300);
+  } else { b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); $('fb').textContent = 'Try again 💛'; say(`That's ${b.dataset.l}. Let's find ${want}.`); }
+});
+
+const THINGS = ['🍎', '⭐', '🐟', '🌸', '🚗', '🐥'];
+let cq = [], ci = 0, clock = false, ctries = 0;
+function startCount() { cq = Array.from({ length: 4 }, () => 1 + Math.floor(Math.random() * 10)); ci = 0; drawC(); }
+function drawC() {
+  clock = false; ctries = 0; const n = cq[ci], thing = THINGS[ci % THINGS.length];
+  $('apples').textContent = thing.repeat(n);
+  const opts = [n, ...pick([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 2, n)].sort((a, b) => a - b);
+  $('copts').innerHTML = opts.map(o => `<button class="opt" data-n="${o}" aria-label="${o}">${o}</button>`).join('');
+  $('cfb').textContent = ''; $('cdots').innerHTML = cq.map((_, i) => `<i class="${i < ci ? 'd' : ''}"></i>`).join('');
+  setTimeout(() => say('How many? Count them!'), 250);
+}
+$('cagain').onclick = () => say('How many? Count them!');
+$('copts').addEventListener('click', e => {
+  const b = e.target.closest('.opt'); if (!b || clock) return;
+  const n = cq[ci], ok = Number(b.dataset.n) === n;
+  if (ctries === 0) recordAttempt('chloe', 'C.NU.PK.01', null, { count: n }, b.dataset.n, ok, 0, ok ? null : 'said-' + b.dataset.n);
+  ctries++;
+  if (ok) {
+    clock = true; b.classList.add('yes'); $('cfb').textContent = 'Yay! 🌟'; say(`Yes! ${n}!`);
+    setTimeout(() => { ci++; if (ci < cq.length) drawC(); else { $('apples').textContent = '🎉'; $('copts').innerHTML = ''; $('cfb').textContent = 'You earned a sticker ⭐'; say('Great counting! You earned a sticker!'); giveStar('chloe', 'Counting game', 'effort'); } }, 1300);
+  } else { b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); $('cfb').textContent = 'Count again 💛'; say("Let's count again together."); }
+});
+
+/* ---------- Vietnamese speaking ---------- */
+const vp = [['🐱', 'Con mèo đang làm gì?', 'What is the cat doing?'], ['🐘', 'Con voi trông như thế nào?', 'What does the elephant look like?'], ['🍜', 'Con thích ăn gì?', 'What do you like to eat?'], ['🌧️', 'Hôm nay trời thế nào?', 'What is the weather like today?'], ['🐶', 'Con chó đang chơi với cái gì?', 'What is the dog playing with?'], ['🏠', 'Ở nhà con có những ai?', 'Who lives in your home?']];
+let vi = 0, vconvo = {}, vmsgs = [];
+const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+function startViet() { vi = 0; vconvo = {}; vmsgs = []; drawV(); if (!Rec) $('vnote').textContent = 'This browser cannot listen. Try Chrome or Safari, or a grown-up can type Chloe\'s answer.'; }
+function drawV() {
+  const p = vp[vi]; $('vpic').textContent = p[0]; $('vq').textContent = p[1];
+  const s = document.createElement('small'); s.textContent = p[2]; $('vq').append(s);
+  $('vfb').textContent = ''; $('mic').classList.remove('on'); setTimeout(() => say(p[1], 'vi-VN'), 250);
+}
+$('vagain').onclick = () => say(vp[vi][1], 'vi-VN');
+$('vnext').onclick = () => { vi = (vi + 1) % vp.length; drawV(); };
+async function vAnswer(text) {
+  $('vfb').textContent = '“' + text + '” …';
+  vmsgs.push({ role: 'user', content: `(Câu hỏi: ${vp[vi][1]}) ${text}` });
+  const reply = await askTutor('chloe', 'vietnamese', vmsgs, vconvo);
+  vmsgs.push({ role: 'assistant', content: reply });
+  $('vfb').textContent = reply; say(reply, 'vi-VN');
+  recordAttempt('chloe', 'V.S1.01', null, { prompt: vp[vi][1] }, text, text.trim().split(/\s+/).length >= 3, 0, null);
+}
+$('mic').onclick = () => {
+  if (!Rec) { $('vfb').textContent = 'Listening is not available in this browser.'; return; }
+  const r = new Rec(); r.lang = 'vi-VN'; r.interimResults = false; r.maxAlternatives = 1;
+  $('mic').classList.add('on'); $('vfb').textContent = 'Đang nghe… (listening)';
+  r.onresult = e => { $('mic').classList.remove('on'); vAnswer(e.results[0][0].transcript); };
+  r.onerror = () => { $('mic').classList.remove('on'); $('vfb').textContent = 'I didn\'t hear that. Tap the microphone and try again!'; };
+  r.onend = () => $('mic').classList.remove('on');
+  try { r.start(); } catch (e) { $('mic').classList.remove('on'); }
+};
+
+/* ---------- Family lab ---------- */
+const fam = [['Family quiz night', 'Questions for both levels, Chloe answers with pictures'], ['Kitchen science', 'Baking soda volcano, with grown-up steps'], ['Weekly challenge', 'Build the tallest paper tower'], ['Culture corner', 'Tết: foods, words, stories'], ['Outdoor mission', 'Nature scavenger hunt'], ['Co-op game', 'Aden reads clues, Chloe finds the pictures']];
+$('fgrid').innerHTML = fam.map(f => `<button class="fcard" data-soon="${f[0]}"><b>${f[0]}</b><span class="note">${f[1]}</span></button>`).join('');
+
+/* ---------- Parent ---------- */
+const pn = [['Overview', 'parent'], ['Tutor summaries', 'report'], ['Settings', 'settings']];
+$('pnav').innerHTML = pn.map(p => `<button data-go="${p[1]}">${p[0]}</button>`).join('') + '<button data-go="home">Lock & exit</button>';
+async function kidSummary(kid) {
+  const child = S.kids[kid]; const week = new Date(); week.setDate(week.getDate() - 7);
+  const [{ data: att }, { data: prog }, { data: rew }] = await Promise.all([
+    sb.from('attempts').select('correct,hints_used,skill_id,created_at').eq('child_id', child.id).gte('created_at', week.toISOString()),
+    sb.from('skill_progress').select('stage,skill_id,skills(name)').eq('child_id', child.id),
+    sb.from('rewards').select('id').eq('child_id', child.id).gte('created_at', week.toISOString())]);
+  const a = att || [], c = a.filter(x => x.correct).length;
+  return `<section class="kid"><h2>${esc(child.first_name)}</h2>
+    <p><span class="big">${a.length}</span> <span class="note">answers this week · ${a.length ? Math.round(c / a.length * 100) : 0}% correct · ${(rew || []).length} stars</span></p>
+    <b>Skills</b><ul>${(prog || []).map(p => `<li>${esc(p.skills?.name || p.skill_id)} → ${STAGES[p.stage]}</li>`).join('') || '<li>No practice yet.</li>'}</ul>
+    <p class="note">AI tutor: ${child.ai_enabled ? 'on' : 'off'}</p></section>`;
+}
+async function loadParent() { $('pkids').innerHTML = '<p class="note">Loading…</p>'; $('pkids').innerHTML = (await Promise.all(['aden', 'chloe'].filter(k => S.kids[k]).map(kidSummary))).join(''); }
+
+async function loadReport() {
+  const month = new Date(); month.setDate(1); month.setHours(0, 0, 0, 0);
+  const [{ data: usage }, { data: sums }] = await Promise.all([
+    sb.from('ai_usage').select('cost_usd,child_id').gte('created_at', month.toISOString()),
+    sb.from('tutor_summaries').select('child_id,summary_date,summary,flags').order('summary_date', { ascending: false }).limit(20)]);
+  const total = (usage || []).reduce((t, u) => t + Number(u.cost_usd), 0);
+  const per = k => (usage || []).filter(u => u.child_id === S.kids[k]?.id).reduce((t, u) => t + Number(u.cost_usd), 0);
+  const cap = Number(S.family.monthly_ai_cap_usd);
+  const cards = ['aden', 'chloe'].filter(k => S.kids[k]).map(k => {
+    const mine = (sums || []).filter(s => s.child_id === S.kids[k].id);
+    return `<section class="kid"><h2>${esc(S.kids[k].first_name)}</h2>
+      <div class="row"><button class="btn" data-sum="${k}">Write today's summary</button></div>
+      <div id="sum-${k}">${mine.map(s => `<h3 style="margin:14px 0 4px">${esc(s.summary_date)}</h3><p>${esc(s.summary)}</p>${(s.flags || []).map(f => `<div class="flag">Flagged: ${esc(f)}</div>`).join('')}`).join('') || '<p class="note">No summaries yet.</p>'}</div></section>`;
+  });
+  cards.push(`<section class="kid"><h2>AI cost this month</h2><p><span class="big">$${total.toFixed(2)}</span> <span class="note">of your $${cap.toFixed(0)} cap</span></p>
+    <div class="bars">${['aden', 'chloe'].filter(k => S.kids[k]).map(k => `<div>${esc(S.kids[k].first_name)}<span><b style="width:${Math.min(100, per(k) / cap * 100)}%"></b></span>$${per(k).toFixed(2)}</div>`).join('')}</div></section>`);
+  $('rgrid').innerHTML = cards.join('');
+}
+$('rgrid').addEventListener('click', async e => {
+  const b = e.target.closest('[data-sum]'); if (!b) return;
+  b.disabled = true; b.textContent = 'Writing…';
+  const { data: { session } } = await sb.auth.getSession();
+  const r = await fetch('/api/tutor', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
+    body: JSON.stringify({ mode: 'summary', childId: S.kids[b.dataset.sum].id, date: today(), tzOffset: new Date().getTimezoneOffset() }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { b.disabled = false; b.textContent = 'Try again'; netNote(j.error || 'Could not write the summary.'); return; }
+  loadReport();
+});
+
+async function loadSettings() {
+  $('capin').value = Number(S.family.monthly_ai_cap_usd);
+  $('acctmail').textContent = 'Signed in as ' + (S.session.user.email || '');
+  $('kidset').innerHTML = '<h2>AI tutor</h2>' + ['aden', 'chloe'].filter(k => S.kids[k]).map(k => `<label style="display:flex;gap:10px;align-items:center;margin:10px 0"><input type="checkbox" data-ai="${k}" ${S.kids[k].ai_enabled ? 'checked' : ''} style="width:22px;height:22px"> ${esc(S.kids[k].first_name)}'s tutor is on</label>`).join('');
+  $('pinwho').innerHTML = '<option value="parent">Parent (4 digits)</option>' + ['aden', 'chloe'].filter(k => S.kids[k]).map(k => `<option value="${k}">${esc(S.kids[k].first_name)} (3 digits)</option>`).join('');
+}
+$('kidset').addEventListener('change', async e => {
+  const k = e.target.dataset.ai; if (!k) return;
+  const { error } = await sb.from('children').update({ ai_enabled: e.target.checked }).eq('id', S.kids[k].id);
+  if (!error) S.kids[k].ai_enabled = e.target.checked; else e.target.checked = !e.target.checked;
+});
+$('capform').addEventListener('submit', async e => {
+  e.preventDefault(); const v = Number($('capin').value);
+  if (!(v >= 1 && v <= 100)) { $('caperr').textContent = 'Choose between $1 and $100.'; return; }
+  const { error } = await sb.from('families').update({ monthly_ai_cap_usd: v }).eq('id', S.family.id);
+  $('caperr').textContent = error ? 'Could not save.' : 'Saved.'; if (!error) S.family.monthly_ai_cap_usd = v;
+});
+$('pinform').addEventListener('submit', async e => {
+  e.preventDefault(); const who = $('pinwho').value, v = $('pinnew').value.trim();
+  const need = who === 'parent' ? 4 : 3;
+  if (!new RegExp(`^\\d{${need}}$`).test(v)) { $('pinerr').textContent = `Use exactly ${need} digits.`; return; }
+  let error;
+  if (who === 'parent') { const h = await sha(S.family.id + ':parent:' + v); ({ error } = await sb.from('families').update({ parent_pin_hash: h }).eq('id', S.family.id)); if (!error) S.family.parent_pin_hash = h; }
+  else { const h = await sha(S.family.id + ':kid:' + v); ({ error } = await sb.from('children').update({ pin_hash: h }).eq('id', S.kids[who].id)); if (!error) S.kids[who].pin_hash = h; }
+  $('pinerr').textContent = error ? 'Could not save.' : 'Saved.'; $('pinnew').value = '';
+});
+
+/* ---------- boot ---------- */
+async function boot() {
+  const { data: { session } } = await sb.auth.getSession();
+  S.session = session;
+  if (session) await loadFamily();
+  show(location.hash.slice(1) || 'home');
+}
+sb.auth.onAuthStateChange(async (evt, session) => {
+  const had = !!S.session; S.session = session;
+  if (session && !had) { await loadFamily(); show(location.hash.slice(1) || 'home'); }
+  if (!session && had) { S.family = null; S.kids = {}; show('login'); }
+});
+addEventListener('hashchange', () => show(location.hash.slice(1)));
+boot();

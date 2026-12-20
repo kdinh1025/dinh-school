@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dinh School</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff8ec,#17140f);--ink:light-dark(#1f1a14,#f6efe3);--soft:light-dark(#6b6155,#b8ad9e);--card:light-dark(#ffffff,#241f18);--line:light-dark(#eadfcd,#3a3227);--sun:#ffb703;--sky:#219ebc;--leaf:#55a630;--berry:#e5446d;--navy:#14213d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--sky);outline-offset:3px}
+.wrap{max-width:1180px;margin:0 auto;padding:16px}
+.note{font-size:13px;color:var(--soft)}
+h1,h2{line-height:1.08;margin:0}
+.view{display:none}.view.on{display:block}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--card)}
+.bar b{font-weight:800}.crumbs{font-size:14px;color:var(--soft);flex:1}
+.crumbs button{border:0;background:none;padding:4px;color:var(--sky);font-weight:600}
+.proto{font-size:12px;background:var(--sun);color:#1f1a14;border-radius:99px;padding:3px 10px;font-weight:600}
+</style>
+<header class="bar">
+  <b>Dinh School</b>
+  <nav class="crumbs" id="crumbs" aria-label="Breadcrumb"></nav>
+  <span class="proto" id="netnote" hidden></span>
+</header>
+
+<!-- HOME -->
+<style>
+#home .hero{padding:24px 0 12px;text-align:center}
+#home .school{width:100%;max-width:760px;height:auto;display:block;margin:0 auto;overflow:visible;padding-top:40px}
+#home h1{font-size:clamp(34px,6vw,52px);font-weight:800;margin-top:10px}
+.doors{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:16px;margin-top:12px}
+.door{border:0;border-radius:24px;padding:22px;text-align:left;min-height:240px;display:flex;flex-direction:column;justify-content:flex-end;gap:6px;position:relative;overflow:hidden;transition:transform .15s}
+.door:hover{transform:translateY(-4px)}
+.door svg{position:absolute;inset:0;width:100%;height:100%}
+.door span,.door strong{position:relative}
+.door strong{font-size:28px;line-height:1.05}
+.d-aden{background:var(--navy);color:#fff}
+.d-chloe{background:#ffd166;color:#3a2600;font-family:Fredoka,sans-serif}
+.d-fam{background:var(--leaf);color:#fff}
+.grown{margin-top:18px;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px 16px;min-height:44px}
+</style>
+<main class="view wrap" id="home">
+  <div class="hero">
+    <svg class="school" viewBox="0 0 900 300" role="img" aria-label="Illustration of a school building with a bell tower">
+      <rect x="0" y="250" width="900" height="50" fill="#d9cdb8"/>
+      <path d="M380 300 L420 250 H480 L520 300Z" fill="#c8b89c"/>
+      <circle cx="120" cy="205" r="48" fill="#8aa37b"/><rect x="114" y="225" width="12" height="30" fill="#7a5c3e"/>
+      <circle cx="790" cy="200" r="54" fill="#8aa37b"/><circle cx="745" cy="222" r="34" fill="#9bb38c"/><rect x="784" y="225" width="12" height="30" fill="#7a5c3e"/>
+      <rect x="230" y="130" width="440" height="122" fill="#f3e6d0" stroke="#b9a283" stroke-width="3"/>
+      <path d="M215 132 L450 60 L685 132Z" fill="#b5523b"/>
+      <rect x="410" y="20" width="80" height="80" fill="#f3e6d0" stroke="#b9a283" stroke-width="3"/>
+      <path d="M400 22 L450 -8 L500 22Z" fill="#b5523b"/>
+      <circle cx="450" cy="58" r="22" fill="#fff" stroke="#6b5a45" stroke-width="3"/><path d="M450 58 V44 M450 58 H461" stroke="#6b5a45" stroke-width="3" stroke-linecap="round"/>
+      <line x1="450" y1="-8" x2="450" y2="-40" stroke="#6b5a45" stroke-width="3"/><path d="M452 -40 h34 l-8 9 l8 9 h-34z" fill="#219ebc"/>
+      <rect x="420" y="180" width="60" height="72" rx="30" fill="#6b4a33"/><circle cx="466" cy="218" r="3" fill="#ffd166"/>
+      <g fill="#bde0fe" stroke="#b9a283" stroke-width="3"><rect x="260" y="160" width="50" height="44"/><rect x="330" y="160" width="50" height="44"/><rect x="520" y="160" width="50" height="44"/><rect x="590" y="160" width="50" height="44"/></g>
+      <path d="M285 160v44M260 182h50M355 160v44M330 182h50M545 160v44M520 182h50M615 160v44M590 182h50" stroke="#b9a283" stroke-width="2"/>
+      <rect x="380" y="138" width="140" height="28" rx="4" fill="#fffaf0" stroke="#b9a283" stroke-width="2"/>
+      <text x="450" y="158" text-anchor="middle" font-family="Figtree,sans-serif" font-weight="800" font-size="16" fill="#6b4a33">DINH SCHOOL</text>
+    </svg>
+  </div>
+  <div class="doors">
+    <button class="door d-aden" data-go="aden">
+      <svg viewBox="0 0 300 240" aria-hidden="true"><circle cx="40" cy="30" r="2" fill="#fff"/><circle cx="110" cy="55" r="2" fill="#fff"/><circle cx="150" cy="20" r="2" fill="#fff"/><circle cx="270" cy="200" r="2" fill="#fff"/><circle cx="250" cy="40" r="26" fill="#ffb703"/><path d="M0 200 Q150 160 300 200 V240 H0Z" fill="#219ebc" opacity=".45"/>
+        <g transform="translate(200 120) rotate(-12)"><path d="M-34 -6 l-22 34 h14 l-6 22 l26 -30 h-14z" fill="#ffb703" opacity=".9"/><rect x="-36" y="-30" width="20" height="44" rx="8" fill="#9aa9c7"/><rect x="-26" y="-4" width="52" height="62" rx="20" fill="#2ec4b6"/><rect x="-10" y="10" width="20" height="14" rx="4" fill="#ffd166"/><circle cx="0" cy="-24" r="30" fill="#e9f1ff" stroke="#9aa9c7" stroke-width="4"/><circle cx="0" cy="-22" r="20" fill="#8d5524"/><circle cx="-7" cy="-24" r="3" fill="#fff"/><circle cx="7" cy="-24" r="3" fill="#fff"/><path d="M-7 -14 q7 6 14 0" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round"/><path d="M-16 -42 q10 -8 22 -4" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" opacity=".7"/><rect x="-24" y="52" width="16" height="18" rx="6" fill="#14213d"/><rect x="8" y="52" width="16" height="18" rx="6" fill="#14213d"/></g></svg>
+      <span>Age 7 · Explorer</span><strong>Aden's Academy</strong>
+    </button>
+    <button class="door d-chloe" data-go="chloe" data-say="Chloe's Academy">
+      <svg viewBox="0 0 300 240" aria-hidden="true"><path d="M0 190 Q90 160 170 185 T300 178 V240 H0Z" fill="#8ac926"/><circle cx="60" cy="40" r="22" fill="#fff3b0"/>
+        <g transform="translate(205 125)"><ellipse cx="-20" cy="-62" rx="13" ry="38" fill="#e8dcff" transform="rotate(-12 -20 -62)"/><ellipse cx="20" cy="-62" rx="13" ry="38" fill="#e8dcff" transform="rotate(12 20 -62)"/><ellipse cx="-20" cy="-60" rx="6" ry="26" fill="#ffb4c8" transform="rotate(-12 -20 -60)"/><ellipse cx="20" cy="-60" rx="6" ry="26" fill="#ffb4c8" transform="rotate(12 20 -60)"/><ellipse cx="0" cy="34" rx="38" ry="34" fill="#e8dcff"/><circle cx="0" cy="-10" r="38" fill="#f3ecff"/><circle cx="-13" cy="-12" r="5" fill="#3a2600"/><circle cx="13" cy="-12" r="5" fill="#3a2600"/><circle cx="-11" cy="-14" r="1.6" fill="#fff"/><circle cx="15" cy="-14" r="1.6" fill="#fff"/><ellipse cx="-24" cy="2" rx="7" ry="4" fill="#ffb4c8"/><ellipse cx="24" cy="2" rx="7" ry="4" fill="#ffb4c8"/><path d="M-6 2 q6 6 12 0" stroke="#3a2600" stroke-width="2.5" fill="none" stroke-linecap="round"/><g fill="#ff8fab"><circle cx="-24" cy="-44" r="6"/><circle cx="-8" cy="-48" r="6"/><circle cx="8" cy="-48" r="6"/><circle cx="24" cy="-44" r="6"/></g><g fill="#ffd166"><circle cx="-16" cy="-47" r="4"/><circle cx="0" cy="-49" r="4"/><circle cx="16" cy="-47" r="4"/></g><path d="M34 30 l20 -28" stroke="#c9a227" stroke-width="4" stroke-linecap="round"/><path d="M56 -10 l4 8 9 1 -7 6 2 9 -8 -5 -8 5 2 -9 -7 -6 9 -1z" fill="#ffd166"/></g></svg>
+      <span>Age 4 · Sunny meadow 🔊</span><strong>Chloe's Academy</strong>
+    </button>
+    <button class="door d-fam" data-go="family">
+      <svg viewBox="0 0 300 240" aria-hidden="true"><rect x="40" y="90" width="70" height="90" rx="10" fill="#fff" opacity=".25"/><circle cx="200" cy="110" r="44" fill="#ffb703" opacity=".8"/><path d="M182 104 h36 M200 86 v36" stroke="#1f1a14" stroke-width="6"/></svg>
+      <span>Together</span><strong>Family Learning Lab</strong>
+    </button>
+  </div>
+  <button class="grown" data-go="pin">Grown-ups →</button>
+</main>
+
+<!-- ADEN -->
+<style>
+#aden{background:var(--navy);color:#eef3ff;min-height:calc(100vh - 56px)}
+#aden .wrap{padding-top:22px}
+.atop{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.atop h1{font-size:clamp(28px,5vw,42px);font-weight:800}
+.lvl{background:#ffffff18;border-radius:12px;padding:8px 14px;font-size:14px}
+.search{width:100%;max-width:360px;font:16px Figtree,sans-serif;padding:10px 14px;border-radius:12px;border:1px solid #ffffff33;background:#ffffff10;color:#fff}
+.agrid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px;margin-top:18px}
+@media(max-width:820px){.agrid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:#ffffff0f;border:1px solid #ffffff1f;border-radius:18px;padding:18px}
+.panel h2{font-size:18px;margin-bottom:10px}
+.cont{background:linear-gradient(120deg,#219ebc,#14213d 140%);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.cont big{display:block;font-size:24px;font-weight:800;line-height:1.1}
+.go{border:0;background:var(--sun);color:#1f1a14;font-weight:800;border-radius:12px;padding:12px 18px;min-height:44px}
+.path{display:flex;gap:8px;flex-wrap:wrap}
+.step{flex:1 1 120px;border:1px solid #ffffff2a;background:none;color:#fff;border-radius:12px;padding:10px;text-align:left;min-height:64px}
+.step small{display:block;color:#a9bde6;font-size:13px}
+.step.done{opacity:.55}.step.off{border-style:dashed}
+.subs{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.sub{border:0;background:#ffffff12;color:#fff;border-radius:14px;padding:14px 10px;text-align:left;min-height:84px}
+.sub i{display:block;font-style:normal;font-size:22px}
+.sub .p{height:5px;background:#ffffff22;border-radius:9px;margin-top:8px}.sub .p b{display:block;height:100%;border-radius:9px;background:var(--sun)}
+.side p{margin:4px 0 12px;color:#cfdaf3}
+</style>
+<main class="view" id="aden">
+  <div class="wrap">
+    <div class="atop">
+      <svg class="amascot" viewBox="0 0 120 120" aria-hidden="true"><circle cx="96" cy="22" r="14" fill="#ffd166"/><ellipse cx="96" cy="22" rx="24" ry="6" fill="none" stroke="#ff8fab" stroke-width="4"/><g transform="translate(52 64) rotate(-10)"><path d="M-22 -2 l-16 24 h10 l-4 16 l18 -22 h-10z" fill="#ffb703"/><rect x="-24" y="-20" width="14" height="30" rx="6" fill="#9aa9c7"/><rect x="-18" y="-2" width="36" height="42" rx="14" fill="#2ec4b6"/><rect x="-7" y="8" width="14" height="10" rx="3" fill="#ffd166"/><circle cx="0" cy="-16" r="21" fill="#e9f1ff" stroke="#9aa9c7" stroke-width="3"/><circle cx="0" cy="-15" r="14" fill="#8d5524"/><circle cx="-5" cy="-17" r="2.2" fill="#fff"/><circle cx="5" cy="-17" r="2.2" fill="#fff"/><path d="M-5 -10 q5 4 10 0" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></g></svg>
+      <h1>Welcome back, Aden!</h1>
+      <div class="lvl" id="astars">⭐ 0 stars this week</div>
+    </div>
+    <div class="agrid">
+      <div style="display:grid;gap:16px">
+        <section class="panel cont">
+          <div><small>Continue where you left off</small><big>Subtraction · Borrowing from the tens</big><small>Lesson 2 of 4 · Mathematics · Grade 3</small></div>
+          <button class="go" data-go="lesson">Continue →</button>
+        </section>
+        <section class="panel">
+          <h2>Today's mission</h2>
+          <div class="path" id="apath"></div>
+        </section>
+        <section class="panel">
+          <h2>Subjects</h2>
+          <div class="subs" id="asubs"></div>
+        </section>
+      </div>
+      <aside class="panel side">
+        <h2>Curiosity question</h2><p>Why does the Moon change shape?</p>
+        <button class="go" data-go="explore">Explore it</button>
+        <h2 style="margin-top:18px">My levels</h2><p>See every subject's grade badges</p>
+        <button class="go" data-go="progress">My progress</button>
+        
+        <h2>Newest reward</h2><p id="anewest">Finish a lesson to earn your first star!</p>
+      </aside>
+    </div>
+  </div>
+</main>
+
+<!-- ADEN MATH -->
+<style>
+#math{background:var(--navy);color:#eef3ff;min-height:calc(100vh - 56px)}
+.topics{display:grid;gap:10px;margin-top:16px}
+.topic{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;border:0;text-align:left;background:#ffffff10;color:#fff;border-radius:14px;padding:14px}
+.stage{font-size:12px;border-radius:99px;padding:3px 10px;font-weight:600;white-space:nowrap}
+</style>
+<main class="view" id="math"><div class="wrap">
+  <h1 style="font-size:clamp(28px,5vw,42px);font-weight:800;margin-top:12px">Mathematics</h1>
+  <p class="note">Each topic shows its skill stage. Mastery needs correct work across several days, not one right answer.</p>
+  <div class="topics" id="mtopics"></div>
+</div></main>
+
+<!-- CHLOE -->
+<style>
+#chloe,#cact{background:linear-gradient(#bde0fe,#fff3b0 70%);color:#2b1d00;min-height:calc(100vh - 56px);font-family:Fredoka,sans-serif}
+.ctop{display:flex;justify-content:space-between;align-items:center;padding:16px}
+.round{width:72px;height:72px;border-radius:50%;border:0;background:#fff;font-size:32px;box-shadow:0 4px 0 #0002}
+.today{display:flex;align-items:center;gap:18px;margin:0 auto;border:0;background:var(--berry);color:#fff;border-radius:36px;padding:18px 34px;font-size:clamp(28px,6vw,44px);font-weight:700;box-shadow:0 6px 0 #a3203f}
+.cdoors{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:18px;max-width:980px;margin:28px auto;padding:0 16px 24px}
+.cdoor{border:0;border-radius:28px;min-height:150px;font-size:22px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;box-shadow:0 6px 0 #0002;transition:transform .12s}
+.cdoor:active{transform:scale(.96)}
+.cdoor .ic{font-size:56px;line-height:1}
+.ctip{text-align:center;font-size:15px;opacity:.75;padding:0 16px}
+</style>
+<main class="view" id="chloe">
+  <div class="ctop">
+    <button class="round" data-go="home" data-say="Home" aria-label="Home">🏠</button>
+    <button class="round" data-soon="Sticker book" data-say="Sticker book" aria-label="Sticker book">⭐</button>
+  </div>
+  <div style="text-align:center"><button class="today" data-go="cact" data-say="Let's play today's games!">▶ Today</button></div>
+  <div class="cdoors" id="cdoors"></div>
+  <p class="ctip">Every button says its name out loud. Turn your sound on.</p>
+</main>
+
+<!-- CHLOE ACTIVITY -->
+<style>
+.q{text-align:center;padding:10px 16px}
+.q h2{font-size:clamp(28px,6vw,44px)}
+.opts{display:flex;gap:18px;justify-content:center;flex-wrap:wrap;margin:26px 0}
+.opt{width:min(40vw,180px);aspect-ratio:1;border:0;border-radius:32px;background:#fff;font-size:clamp(64px,12vw,110px);font-weight:700;box-shadow:0 6px 0 #0002;color:#2b1d00}
+.opt.yes{background:#caffbf}.opt.no{animation:shake .4s}
+@keyframes shake{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+.fb{font-size:28px;min-height:44px}
+.dots{display:flex;gap:10px;justify-content:center}.dots i{width:18px;height:18px;border-radius:50%;background:#fff}.dots i.d{background:var(--leaf)}
+</style>
+<main class="view" id="cact">
+  <div class="ctop">
+    <button class="round" data-go="chloe" data-say="Back" aria-label="Back">⬅</button>
+    <button class="round" id="again" data-say="" aria-label="Hear it again">🔊</button>
+  </div>
+  <div class="q">
+    <div class="dots" id="dots"></div>
+    <h2 id="qtext"></h2>
+    <div class="opts" id="opts"></div>
+    <div class="fb" id="fb"></div>
+  </div>
+</main>
+
+<!-- FAMILY -->
+<style>
+#family .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:16px}
+.fcard{border:1px solid var(--line);background:var(--card);border-radius:18px;padding:18px;text-align:left;min-height:120px}
+.fcard b{display:block;font-size:19px}
+</style>
+<main class="view wrap" id="family">
+  <h1 style="font-size:clamp(30px,5vw,46px);font-weight:800;margin-top:16px">Family Learning Lab</h1>
+  <p class="note">Things to do together, mostly away from the screen.</p>
+  <div class="grid" id="fgrid"></div>
+</main>
+
+<!-- PIN -->
+<style>
+#pin .box{max-width:360px;margin:60px auto;text-align:center;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:24px}
+.pdots{display:flex;gap:12px;justify-content:center;margin:16px 0}.pdots i{width:16px;height:16px;border-radius:50%;border:2px solid var(--soft)}.pdots i.f{background:var(--ink);border-color:var(--ink)}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.keys button{min-height:56px;border-radius:14px;border:1px solid var(--line);background:var(--bg);font-size:22px}
+</style>
+<main class="view wrap" id="pin">
+  <div class="box">
+    <h2>Grown-ups only</h2>
+    <p class="note">Enter the parent PIN.</p>
+    <div class="pdots" id="pdots"><i></i><i></i><i></i><i></i></div>
+    <div class="keys" id="keys"></div>
+    <p class="note" id="pmsg"></p>
+  </div>
+</main>
+
+<!-- PARENT -->
+<style>
+#parent{background:var(--bg)}
+.pl{display:grid;grid-template-columns:200px minmax(0,1fr);gap:20px}
+@media(max-width:760px){.pl{grid-template-columns:minmax(0,1fr)}.pnav{display:flex;flex-wrap:wrap}}
+.pnav button{display:block;width:100%;text-align:left;border:0;background:none;padding:10px 12px;border-radius:10px;min-height:44px}
+.pnav button.on{background:var(--card);font-weight:600}
+.pnav .pnav-in{display:contents}
+.kids{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+.kid{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px}
+.kid h2{font-size:22px}
+.bars div{display:grid;grid-template-columns:110px minmax(0,1fr) 40px;gap:8px;align-items:center;font-size:14px;margin:6px 0}
+.bars span{height:10px;border-radius:9px;background:var(--line);overflow:hidden}.bars span b{display:block;height:100%;background:var(--sky)}
+.kid ul{padding-left:18px;margin:6px 0;font-size:15px}
+.big{font-size:34px;font-weight:800;line-height:1}
+</style>
+<main class="view wrap" id="parent">
+  <div class="pl">
+    <nav class="pnav" id="pnav" aria-label="Parent sections"></nav>
+    <div>
+      <h1 style="font-size:clamp(28px,4vw,40px);font-weight:800">This week at Dinh School</h1>
+      <div class="kids" id="pkids" style="margin-top:14px"></div>
+    </div>
+  </div>
+</main>
+
+<!-- CHILD PIN -->
+<style>
+#kpin{min-height:calc(100vh - 56px);padding:24px 16px}
+#kpin.k-aden{background:var(--navy);color:#fff}
+#kpin.k-chloe{background:linear-gradient(#bde0fe,#fff3b0);color:#2b1d00;font-family:Fredoka,sans-serif}
+.kbox{max-width:380px;margin:20px auto;text-align:center}
+.kbox h2{font-size:clamp(28px,6vw,40px)}
+.kdots{display:flex;gap:14px;justify-content:center;margin:18px 0}.kdots i{width:22px;height:22px;border-radius:50%;border:3px solid currentColor;opacity:.7}.kdots i.f{background:currentColor;opacity:1}
+.kkeys{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.kkeys button{min-height:72px;border-radius:20px;border:0;font-size:30px;font-weight:700;background:#ffffff26;color:inherit}
+.k-chloe .kkeys button{background:#fff;box-shadow:0 5px 0 #0002}
+</style>
+<main class="view" id="kpin">
+  <div class="kbox">
+    <h2 id="khi">Hi!</h2>
+    <p id="ksub">Type your secret number</p>
+    <div class="kdots" id="kdots"><i></i><i></i><i></i></div>
+    <div class="kkeys" id="kkeys"></div>
+    
+  </div>
+</main>
+
+<!-- ADEN LESSON -->
+<style>
+#lesson,#progress{background:var(--navy);color:#eef3ff;min-height:calc(100vh - 56px)}
+.lgrid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;margin-top:14px}
+@media(max-width:820px){.lgrid{grid-template-columns:minmax(0,1fr)}}
+.lbar{display:flex;gap:6px}.lbar i{flex:1;height:8px;border-radius:9px;background:#ffffff22}.lbar i.d{background:var(--sun)}.lbar i.c{background:#8ecae6}
+.prob{font-size:clamp(44px,9vw,76px);font-weight:800;text-align:center;margin:22px 0 10px;letter-spacing:.02em}
+.ans{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.ans input{width:150px;font:700 36px Figtree,sans-serif;text-align:center;border-radius:14px;border:2px solid #ffffff44;background:#ffffff10;color:#fff;padding:8px}
+.blocks{display:flex;gap:18px;justify-content:center;flex-wrap:wrap;margin:14px 0}
+.blocks div{display:flex;gap:4px;align-items:flex-end}
+.ten{width:12px;height:80px;background:#8ecae6;border-radius:3px}.one{width:12px;height:12px;background:var(--sun);border-radius:3px}
+.lfb{min-height:52px;text-align:center;font-size:18px;margin-top:10px}
+.hintbox{background:#ffffff14;border-radius:14px;padding:12px 14px;margin-top:10px;display:none}
+.chat{display:flex;flex-direction:column;gap:8px;max-height:340px;overflow:auto;margin:8px 0}
+.msg{padding:10px 12px;border-radius:14px;max-width:90%;font-size:15px}
+.msg.t{background:#ffffff18;align-self:flex-start}.msg.k{background:var(--sky);align-self:flex-end}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chips button{border:1px solid #ffffff44;background:none;color:#fff;border-radius:99px;padding:8px 12px;min-height:44px;font-size:14px}
+.tag{font-size:12px;color:#a9bde6}
+</style>
+<main class="view" id="lesson"><div class="wrap">
+  <div class="lbar" id="lbar"></div>
+  <div class="lgrid">
+    <section class="panel">
+      <div class="tag">Grade 3 · Subtract with regrouping · Question <span id="lnum">1</span> of 5</div>
+      <div class="prob" id="lprob">52 − 17</div>
+      <div class="ans"><input id="lin" inputmode="numeric" aria-label="Your answer" autocomplete="off"><button class="go" id="lcheck">Check</button></div>
+      <div style="text-align:center;margin-top:12px"><button class="go" id="lhint" style="background:#bfe3ff;box-shadow:0 4px 0 #7cc6ff">💡 Hint</button></div>
+      <div class="hintbox" id="lhb"></div>
+      <div class="lfb" id="lfb"></div>
+    </section>
+    <aside class="panel">
+      <h2>Math tutor</h2>
+      <div class="chat" id="chat"></div>
+      <div class="chips" id="chips"></div>
+      <form class="tform" id="tform"><input id="tin" placeholder="Ask the math tutor…" aria-label="Ask the math tutor" autocomplete="off"><button class="go">Send</button></form>
+    </aside>
+  </div>
+</div></main>
+
+<!-- ADEN PROGRESS -->
+<style>
+.strands{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px;margin-top:16px}
+.srow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid #ffffff1a}
+.srow:last-child{border:0}
+.gb{font-weight:800;font-size:14px;border-radius:10px;padding:4px 10px;background:var(--sun);color:#14213d;white-space:nowrap}
+.gb.lo{background:#8ecae6}
+.sbar{grid-column:1/-1;height:6px;border-radius:9px;background:#ffffff1f}.sbar b{display:block;height:100%;border-radius:9px;background:#55a630}
+</style>
+<main class="view" id="progress"><div class="wrap">
+  <h1 style="font-size:clamp(28px,5vw,42px);font-weight:800;margin-top:12px">My levels</h1>
+  <p class="tag" style="font-size:15px">Your skills and their stages. A skill becomes Mastered after great work on 3 different days.</p>
+  <div class="strands" id="strands"></div>
+</div></main>
+
+<!-- CHLOE VIETNAMESE -->
+<style>
+#viet{background:linear-gradient(#ffe5ec,#fff3b0 75%);color:#2b1d00;min-height:calc(100vh - 56px);font-family:Fredoka,sans-serif}
+.vpic{font-size:clamp(110px,24vw,180px);line-height:1;text-align:center;margin-top:4px}
+.vq{text-align:center;font-size:clamp(24px,5vw,34px);font-weight:600;padding:0 16px}
+.vq small{display:block;font-size:16px;opacity:.65;font-weight:500}
+.mic{display:block;margin:22px auto 10px;width:132px;height:132px;border-radius:50%;border:0;background:var(--berry);color:#fff;font-size:56px;box-shadow:0 7px 0 #a3203f}
+.mic.on{animation:pulse 1s infinite}
+@keyframes pulse{50%{transform:scale(1.07)}}
+.vfb{text-align:center;font-size:24px;min-height:70px;padding:0 16px}
+.vnav{display:flex;justify-content:center;gap:14px;padding-bottom:20px}
+.vnav button{border:0;border-radius:24px;background:#fff;padding:14px 22px;font:600 20px Fredoka,sans-serif;min-height:56px;box-shadow:0 5px 0 #0002}
+</style>
+<main class="view" id="viet">
+  <div class="ctop">
+    <button class="round" data-go="chloe" data-say="Back" aria-label="Back">⬅</button>
+    <button class="round" id="vagain" aria-label="Hear it again">🔊</button>
+  </div>
+  <div class="vpic" id="vpic">🐱</div>
+  <div class="vq" id="vq"></div>
+  <button class="mic" id="mic" aria-label="Tap to talk">🎤</button>
+  <div class="vfb" id="vfb"></div>
+  <div class="vnav"><button id="vnext">Next picture ➜</button></div>
+  <p class="ctip" id="vnote">Tap the microphone, then answer out loud in Vietnamese.</p>
+</main>
+
+<!-- PARENT REPORTS -->
+<style>
+#report .rg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px;margin-top:14px}
+.flag{border-left:4px solid var(--berry);padding:6px 10px;background:var(--bg);border-radius:6px;font-size:14px;margin-top:8px}
+.ltab{width:100%;border-collapse:collapse;font-size:14px}.ltab td,.ltab th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}
+</style>
+<main class="view wrap" id="report">
+  <h1 style="font-size:clamp(28px,4vw,40px);font-weight:800;margin-top:12px">Tutor summaries and AI cost</h1>
+  <p class="note">Full conversations are not shown; they are kept 30 days to build these summaries, then deleted automatically.</p>
+  <div class="rg" id="rgrid"></div>
+</main>
+
+<!-- ADEN BRIGHT THEME -->
+<style>
+#aden,#math,#lesson,#progress{background:linear-gradient(180deg,#a9e2ff 0%,#dff4ff 35%,#fff4d6 100%);color:#1d2b4f}
+#aden .atop{justify-content:flex-start}
+.amascot{width:88px;height:88px;flex:none}
+#aden .atop h1{flex:1;color:#1d2b4f}
+.lvl{background:#fff;color:#1d2b4f;font-weight:700;box-shadow:0 4px 0 #0001}
+.search{background:#fff;color:#1d2b4f;border:3px solid #7cc6ff}
+#aresults{color:#1d2b4f}
+.panel{background:#fff;border:3px solid #e3f1ff;box-shadow:0 6px 0 #0000000f;border-radius:24px}
+.panel h2{color:#1d2b4f}
+.cont{background:linear-gradient(120deg,#ff8a3d,#ff5d8f);border:0;color:#fff}
+.cont small{color:#fff;opacity:.92}
+.go{background:#ffd166;color:#1d2b4f;box-shadow:0 4px 0 #d9a520}
+.step{background:#f0f7ff;border:3px solid #cfe6ff;color:#1d2b4f;border-radius:16px}
+.step small{color:#5b6b8c}
+.step.done{background:#d8f5d0;border-color:#9ed98f;opacity:1}
+.step.off{background:#fff6dc;border:3px dashed #ffc94d}
+.subs{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
+.sub{color:#fff;border-radius:20px;min-height:120px;font-weight:700;box-shadow:0 5px 0 #0000001f;transition:transform .12s}
+.sub:hover{transform:translateY(-3px) rotate(-1deg)}
+.sub i{width:54px;height:54px;border-radius:50%;background:#ffffffe6;display:flex;align-items:center;justify-content:center;font-size:30px;margin-bottom:8px}
+.sub .p{background:#ffffff55}.sub .p b{background:#fff}
+.side{background:#fffbe6;border-color:#ffe7a3}
+.side p{color:#4a587a}
+.topic{background:#fff;color:#1d2b4f;border:3px solid #e3f1ff;box-shadow:0 4px 0 #0000000d}
+#math .note,#progress .tag{color:#4a587a}
+.tag{color:#5b6b8c}
+.ans input{background:#fff;color:#1d2b4f;border:3px solid #7cc6ff}
+.prob{color:#1d2b4f}
+.hintbox{background:#fff6dc}
+.lbar i{background:#d7e9fb}.lbar i.c{background:#7cc6ff}.lbar i.d{background:#55a630}
+.msg.t{background:#e6f4ff;color:#1d2b4f}.msg.k{background:#ff8a3d;color:#fff}
+.chips button{border:2px solid #7cc6ff;color:#1d2b4f;background:#fff}
+.ten{background:#4ea8ff}.one{background:#ff9f1c}
+.srow{border-color:#eef3fb}.sbar{background:#e8eef8}
+.gb{background:#ffd166;color:#1d2b4f}.gb.lo{background:#bfe3ff}
+.sub{display:flex;flex-direction:column;align-items:center;text-align:center;padding:14px 10px 12px;min-height:190px;font-size:17px}
+.sub .art{width:110px;height:110px;margin-bottom:6px;filter:drop-shadow(0 5px 0 rgba(0,0,0,.18))}
+.sub span{display:block;line-height:1.2;flex:1}
+.sub .p{width:100%}
+.subs{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
+.cdoor{min-height:200px;color:#2b1d00}
+.cdoor .cart{width:120px;height:120px;filter:drop-shadow(0 5px 0 rgba(0,0,0,.16))}
+.cdoors{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+</style>
+
+
+<!-- LOGIN / SETUP / SETTINGS / EXPLORE / COUNT -->
+<style>
+.card{max-width:440px;margin:40px auto;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:24px}
+.card h2{font-size:28px;margin-bottom:6px}
+.card label{display:block;font-weight:600;margin:14px 0 4px}
+.card input,.card select{width:100%;font:16px Figtree,sans-serif;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.card .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.btn{border:0;border-radius:12px;padding:12px 18px;min-height:44px;font-weight:700;background:var(--sky);color:#fff}
+.btn.alt{background:var(--line);color:var(--ink)}
+.err{color:var(--berry);min-height:22px;font-size:15px;margin-top:10px}
+.tform{display:flex;gap:8px;margin-top:10px}.tform input{flex:1;font:16px Figtree,sans-serif;padding:10px 12px;border-radius:12px;border:2px solid #7cc6ff;background:#fff;color:#1d2b4f}
+.setgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;margin-top:14px}
+#explore{background:linear-gradient(180deg,#a9e2ff 0%,#dff4ff 35%,#fff4d6 100%);color:#1d2b4f;min-height:calc(100vh - 56px)}
+#explore .chat{max-height:52vh}
+#ccount .apples{font-size:clamp(40px,8vw,64px);display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:620px;margin:10px auto}
+</style>
+<main class="view wrap" id="login">
+  <form class="card" id="lform">
+    <h2>Dinh School</h2>
+    <p class="note">Grown-up sign in</p>
+    <label for="lemail">Email</label><input id="lemail" type="email" autocomplete="email" required>
+    <label for="lpass">Password</label><input id="lpass" type="password" autocomplete="current-password" minlength="8" required>
+    <div class="row"><button class="btn" id="lsign">Sign in</button><button type="button" class="btn alt" id="lcreate">Create account</button></div>
+    <div class="err" id="lerr" role="alert"></div>
+  </form>
+</main>
+<main class="view wrap" id="setup">
+  <form class="card" id="sform">
+    <h2>Welcome! Let's set up</h2>
+    <p class="note">These numbers keep each profile and the parent area separate. Only digits.</p>
+    <label for="spp">Parent PIN (4 digits)</label><input id="spp" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required>
+    <label for="sap">Aden's secret number (3 digits)</label><input id="sap" inputmode="numeric" pattern="[0-9]{3}" maxlength="3" required>
+    <label for="scp">Chloe's secret number (3 digits)</label><input id="scp" inputmode="numeric" pattern="[0-9]{3}" maxlength="3" required>
+    <label for="scap">Monthly AI spending cap (US dollars)</label><input id="scap" type="number" min="1" max="100" step="1" value="10" required>
+    <div class="row"><button class="btn">Save and start</button></div>
+    <div class="err" id="serr" role="alert"></div>
+  </form>
+</main>
+<main class="view wrap" id="settings">
+  <h1 style="font-size:clamp(28px,4vw,40px);font-weight:800;margin-top:12px">Settings</h1>
+  <div class="setgrid">
+    <form class="kid" id="capform"><h2>AI spending cap</h2><p class="note">The tutor rests for the month once this is reached.</p><label>Monthly cap (US dollars) <input id="capin" type="number" min="1" max="100" step="1"></label><div class="row"><button class="btn">Save</button></div><div class="err" id="caperr"></div></form>
+    <div class="kid" id="kidset"></div>
+    <form class="kid" id="pinform"><h2>Change a PIN</h2><label>Whose <select id="pinwho"><option value="parent">Parent (4 digits)</option></select></label><label>New number <input id="pinnew" inputmode="numeric" maxlength="4"></label><div class="row"><button class="btn">Save</button></div><div class="err" id="pinerr"></div></form>
+    <div class="kid"><h2>Account</h2><p class="note" id="acctmail"></p><div class="row"><button class="btn alt" id="signout">Sign out on this device</button></div></div>
+  </div>
+</main>
+<main class="view" id="explore"><div class="wrap">
+  <h1 style="font-size:clamp(28px,5vw,42px);font-weight:800;margin-top:12px">Daily Exploration</h1>
+  <p class="tag" style="font-size:15px">Ask about anything you're curious about. Your explorer guide is an AI.</p>
+  <section class="panel" style="margin-top:12px"><div class="chat" id="xchat"></div><form class="tform" id="xform"><input id="xin" placeholder="Why do cats purr?" aria-label="Ask a question" autocomplete="off"><button class="go">Ask</button></form></section>
+</div></main>
+<main class="view" id="ccount">
+  <div class="ctop">
+    <button class="round" data-go="chloe" data-say="Back" aria-label="Back">⬅</button>
+    <button class="round" id="cagain" aria-label="Hear it again">🔊</button>
+  </div>
+  <div class="q">
+    <div class="dots" id="cdots"></div>
+    <h2>How many?</h2>
+    <div class="apples" id="apples"></div>
+    <div class="opts" id="copts"></div>
+    <div class="fb" id="cfb"></div>
+  </div>
+</main>
+
+<!-- SOON DIALOG -->
+<style>
+#soon{position:fixed;inset:0;background:#0007;display:none;align-items:center;justify-content:center;padding:16px;z-index:9}
+#soon.on{display:flex}
+#soon div{background:var(--card);color:var(--ink);border-radius:18px;padding:22px;max-width:380px}
+#soon button{margin-top:12px;border:0;background:var(--sky);color:#fff;border-radius:10px;padding:10px 18px;min-height:44px}
+</style>
+<div id="soon" role="dialog" aria-modal="true" aria-labelledby="soont"><div><h2 id="soont">Not built yet</h2><p id="soonp"></p><button id="soonx">OK</button></div></div>
+
+<script src="/vendor/supabase.js"></script>
+<script type="module" src="/app.js"></script>
+</body>
+</html>
