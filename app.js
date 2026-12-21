@@ -1,6 +1,6 @@
 import { ART } from './art.js';
 import { CART } from './cart.js';
-import { SKILLS, PLACEMENT, CATEGORIES, byId, check, courseOf, levelFor, LEVELS } from './mathgen.js';
+import { SKILLS, PLACEMENT, CATEGORIES, byId, check, courseOf, levelFor as baseLevel, targetFor, LEVELS } from './mathgen.js';
 
 const SUPABASE_URL = 'https://bwkmdrxypsizbmscdlta.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_1P7n0sB-Ak1B0jlApU7HjA_NMpdRhOX';
@@ -28,7 +28,7 @@ const say = (t, lang) => {
 };
 
 /* ---------- state ---------- */
-const S = { session: null, family: null, kids: {}, parentOK: false, kidOK: {}, pendingView: 'aden' };
+const S = { session: null, family: null, kids: {}, parentOK: false, kidOK: {}, pendingView: 'aden', targets: {} };
 
 /* ---------- routing ---------- */
 const names = { home: 'Home', aden: "Aden's Academy", math: 'Mathematics', lesson: 'Borrowing from the tens', progress: 'My skills', explore: 'Daily Exploration',
@@ -92,6 +92,8 @@ async function loadFamily() {
   if (fam) {
     const { data: kids } = await sb.from('children').select('*').order('created_at');
     (kids || []).forEach(k => { S.kids[k.interface === 'explorer' ? 'aden' : 'chloe'] = k; });
+    const { data: tg } = await sb.from('skill_targets').select('skill_id,genius_target');
+    S.targets = Object.fromEntries((tg || []).map(t => [t.skill_id, t.genius_target]));
   }
 }
 
@@ -277,6 +279,7 @@ function startLesson() {
   const cr = document.querySelector('#crumbs span'); if (cr) cr.textContent = names.lesson;
   drawL();
 }
+const levelFor = (sk, c, a) => baseLevel(sk, c, a, sk && S.targets[sk.id]);
 const lvlBadge = (l, big) => `<span class="lvlb${big ? ' big' : ''}" style="background:${l.color}">${l.icon} ${l.name}</span>`;
 const nextText = l => l.next ? `Next: ${l.next.icon} ${l.next.name} at ${l.next.correct} correct${l.next.accuracy ? ` with ${Math.round(l.next.accuracy * 100)}% right` : ''}` : 'Top level reached! Keep your Genius speed.';
 const bestRow = rows => rows.reduce((m, r) => (!m || r.correct > m.correct || (r.correct === m.correct && r.answered < m.answered)) ? r : m, null);
@@ -609,7 +612,27 @@ async function loadScores() {
   const all = `<section class="kid" style="grid-column:1/-1"><h2>Every round</h2><table><thead><tr><th>When</th><th>Skill</th><th>Correct</th><th>Answered</th><th>Accuracy</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(fmtDate(r.created_at))}</td><td>${esc(r.skills?.name || r.skill_id)}</td><td>${r.correct}</td><td>${r.answered}</td><td>${r.answered ? Math.round(r.correct / r.answered * 100) : 0}%</td></tr>`).join('')}</tbody></table></section>`;
   $('scoregrid').innerHTML = summary + all;
 }
+function renderTargets() {
+  $('tgtbox').innerHTML = CATEGORIES.map(c => {
+    const list = courseOf(c.id); if (!list.length) return '';
+    return `<details><summary><b>${esc(c.symbol)} ${esc(c.name)}</b> <small class="note">${list.length} ${list.length === 1 ? "activity" : "activities"}</small></summary><table class="tgt"><thead><tr><th>Activity</th><th>Genius target<br><small>correct in 5 min</small></th><th></th></tr></thead><tbody>${list.map(sk => {
+      const def = targetFor(sk), cur = S.targets[sk.id];
+      return `<tr><td>${esc(sk.name)}<br><small class="note">Grade ${sk.grade} · default ${def}</small></td><td><input type="number" min="1" max="200" step="1" value="${cur || def}" data-tgt="${sk.id}" aria-label="Genius target for ${esc(sk.name)}"${cur ? ' class="changed"' : ''}></td><td>${cur ? `<button type="button" class="btn alt" data-reset="${sk.id}">Reset</button>` : ''}</td></tr>`;
+    }).join('')}</tbody></table></details>`;
+  }).join('');
+}
+async function saveTarget(id, v) {
+  const sk = byId[id], def = targetFor(sk);
+  if (!(v >= 1 && v <= 200)) { netNote('Choose a target between 1 and 200.'); return; }
+  if (v === def) { await sb.from('skill_targets').delete().eq('family_id', S.family.id).eq('skill_id', id); delete S.targets[id]; }
+  else { const { error } = await sb.from('skill_targets').upsert({ family_id: S.family.id, skill_id: id, genius_target: v, updated_at: new Date().toISOString() }); if (error) { netNote('Could not save that target.'); return; } S.targets[id] = v; }
+  renderTargets(); const open = document.querySelector(`[data-tgt="${id}"]`)?.closest('details'); if (open) open.open = true;
+  $('tgtmsg').textContent = `Saved: ${sk.name} → Genius at ${v}, Master at ${Math.ceil(v * 0.7)}, Challenger at ${Math.ceil(v * 0.4)}.`;
+}
+$('tgtbox').addEventListener('change', e => { const id = e.target.dataset.tgt; if (id) saveTarget(id, Number(e.target.value)); });
+$('tgtbox').addEventListener('click', e => { const id = e.target.dataset.reset; if (id) saveTarget(id, targetFor(byId[id])); });
 async function loadSettings() {
+  renderTargets(); $('tgtmsg').textContent = '';
   $('capin').value = Number(S.family.monthly_ai_cap_usd);
   $('acctmail').textContent = 'Signed in as ' + (S.session.user.email || '');
   $('kidset').innerHTML = '<h2>AI tutor</h2>' + ['aden', 'chloe'].filter(k => S.kids[k]).map(k => `<label style="display:flex;gap:10px;align-items:center;margin:10px 0"><input type="checkbox" data-ai="${k}" ${S.kids[k].ai_enabled ? 'checked' : ''} style="width:22px;height:22px"> ${esc(S.kids[k].first_name)}'s tutor is on</label>`).join('');

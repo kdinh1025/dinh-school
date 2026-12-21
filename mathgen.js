@@ -385,8 +385,8 @@ export const LEVELS = [
   { name: 'Genius', icon: '🧠', color: '#9b5de5' }
 ];
 // correct and answered come from one 5-minute round (use his best round).
-export function levelFor(s, correct, answered) {
-  const T = targetFor(s), acc = answered ? correct / answered : 0;
+export function levelFor(s, correct, answered, override) {
+  const T = override || targetFor(s), acc = answered ? correct / answered : 0;
   const need = [0, Math.ceil(T * 0.4), Math.ceil(T * 0.7), T];
   const accNeed = [0, 0, 0.8, 0.9];
   let idx = 0;

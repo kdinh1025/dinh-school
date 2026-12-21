@@ -473,6 +473,9 @@ h1,h2{line-height:1.08;margin:0}
     <form class="kid" id="capform"><h2>AI spending cap</h2><p class="note">The tutor rests for the month once this is reached.</p><label>Monthly cap (US dollars) <input id="capin" type="number" min="1" max="100" step="1"></label><div class="row"><button class="btn">Save</button></div><div class="err" id="caperr"></div></form>
     <div class="kid" id="kidset"></div>
     <form class="kid" id="pinform"><h2>Change the parent PIN</h2><label>Whose <select id="pinwho"><option value="parent">Parent (4 digits)</option></select></label><label>New number <input id="pinnew" inputmode="numeric" maxlength="4"></label><div class="row"><button class="btn">Save</button></div><div class="err" id="pinerr"></div></form>
+    <div class="kid" style="grid-column:1/-1"><h2>Level targets (Aden's math)</h2>
+      <p class="note">The Genius target is how many correct answers in a 5-minute round earn 🧠 Genius. Master is 70% of it and Challenger is 40%. Every activity starts with an automatic target; change any number and it saves right away.</p>
+      <div id="tgtbox"></div><p class="note" id="tgtmsg" role="status"></p></div>
     <div class="kid"><h2>Account</h2><p class="note" id="acctmail"></p><div class="row"><button class="btn alt" id="signout">Sign out on this device</button></div></div>
   </div>
 </main>
@@ -555,6 +558,14 @@ h1,h2{line-height:1.08;margin:0}
 .lvlb{display:inline-block;color:#fff;font-weight:800;font-size:13px;border-radius:99px;padding:3px 10px;white-space:nowrap}
 .lvlb.big{font-size:18px;padding:6px 14px}
 .lvlrow{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+</style>
+<style>
+#tgtbox details{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0;background:var(--bg)}
+#tgtbox summary{cursor:pointer;min-height:32px}
+.tgt{width:100%;border-collapse:collapse;margin-top:8px;font-size:15px}
+.tgt td,.tgt th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+.tgt input{width:90px;font:16px Figtree,sans-serif;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.tgt input.changed{border:2px solid var(--sky);font-weight:700}
 </style>
 <!-- SOON DIALOG -->
 <style>
