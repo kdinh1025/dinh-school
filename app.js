@@ -29,7 +29,7 @@ const say = (t, lang) => {
 };
 
 /* ---------- state ---------- */
-const S = { session: null, family: null, kids: {}, parentOK: false, kidOK: {}, pendingView: 'aden', targets: {}, badges: {} };
+const S = { session: null, family: null, kids: {}, parentOK: false, kidOK: {}, pendingView: 'aden', targets: {}, badges: {}, cbadges: {} };
 
 /* ---------- routing ---------- */
 const names = { home: 'Home', aden: "Aden's Academy", math: 'Mathematics', lesson: 'Borrowing from the tens', progress: 'My skills', explore: 'Daily Exploration',
@@ -288,10 +288,10 @@ const lvlBadge = (l, big) => S.badges[l.name]
 async function loadBadges() {
   try {
     const { data: { session } } = await sb.auth.getSession(); if (!session) return;
-    await Promise.all(LEVELS.map(async l => {
-      const r = await fetch('/api/badge?level=' + l.name.toLowerCase(), { headers: { Authorization: 'Bearer ' + session.access_token } });
-      if (r.ok) S.badges[l.name] = URL.createObjectURL(await r.blob());
-    }));
+    await Promise.all(['aden', 'chloe'].flatMap(kid => LEVELS.map(async l => {
+      const r = await fetch(`/api/badge?kid=${kid}&level=${l.name.toLowerCase()}`, { headers: { Authorization: 'Bearer ' + session.access_token } });
+      if (r.ok) (kid === 'chloe' ? S.cbadges : S.badges)[l.name] = URL.createObjectURL(await r.blob());
+    })));
   } catch (e) { /* fall back to emoji badges */ }
 }
 const nextText = l => l.next ? `Next: ${l.next.icon} ${l.next.name} at ${l.next.correct} correct${l.next.accuracy ? ` with ${Math.round(l.next.accuracy * 100)}% right` : ''}` : 'Top level reached! Keep your Genius speed.';
@@ -518,7 +518,9 @@ $('opts').addEventListener('click', e => {
 /* ---------- Chloe math (same idea as Aden: topics, steps, tip card, 5-minute round, levels) ---------- */
 const cTarget = g => S.targets[g.id] || g.target;
 const cLevel = (g, c, a) => baseLevel(g, c, a, cTarget(g));
-const emojiBadge = (l, big) => `<span class="lvlb${big ? ' big' : ''}" style="background:${l.color}">${l.icon} ${l.name}</span>`;
+const emojiBadge = (l, big) => S.cbadges[l.name]
+  ? `<span class="lvlpic${big ? ' big' : ''}" title="${l.name} level"><img src="${S.cbadges[l.name]}" alt="${l.name} level"><b style="color:${l.color}">${l.name}</b></span>`
+  : `<span class="lvlb${big ? ' big' : ''}" style="background:${l.color}">${l.icon} ${l.name}</span>`;
 const cmStars = st => st >= 5 ? '⭐⭐⭐' : st >= 4 ? '⭐⭐' : st >= 3 ? '⭐' : '';
 let cmProg = {}, cmBest = {}, cmTopic = null;
 const cmNext = () => CGAMES.find(g => (cmProg[g.id] || 1) < 4) || CGAMES.find(g => (cmProg[g.id] || 1) < 5) || CGAMES[0];
@@ -619,7 +621,7 @@ async function endCGame() {
   const topLv = !oldLv || nowLv.idx > oldLv.idx ? nowLv : oldLv, up = oldLv && nowLv.idx > oldLv.idx;
   const { data: ins } = await sb.from('session_scores').insert({ child_id: S.kids.chloe.id, skill_id: cgG.id, correct: cgScore, answered: cgAnswered, seconds: ROUND }).select('id').single();
   loadCBoard(ins && ins.id);
-  $('cglevel').innerHTML = `<div class="lvlend">${up ? '<div class="lvlup">⬆️ Level up!</div>' : ''}<span class="lvlb huge" style="background:${topLv.color}">${topLv.icon} ${topLv.name}</span><small>${esc(nextText(topLv))}</small></div>`;
+  $('cglevel').innerHTML = `<div class="lvlend">${up ? '<div class="lvlup">⬆️ Level up!</div>' : ''}${S.cbadges[topLv.name] ? emojiBadge(topLv, true) : `<span class="lvlb huge" style="background:${topLv.color}">${topLv.icon} ${topLv.name}</span>`}<small>${esc(nextText(topLv))}</small></div>`;
   $('cgbest').textContent = cgScore > best ? (prev.length ? `New best! Before it was ${best} 🏆` : 'Your first score! 🏆') : `Your best is ${best}. Keep going!`;
   say(`Time's up! You got ${cgScore} right! ${up ? `Level up! You are ${topLv.name}!` : `You are ${topLv.name}!`} ${cgScore > best && prev.length ? 'New best score!' : ''}`);
   if (cgScore > 0) giveStar('chloe', `${cgG.name}: ${cgScore} right in 5 minutes`, cgScore > best ? 'improvement' : 'effort');

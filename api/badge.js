@@ -8,12 +8,13 @@ const NAMES = new Set(['starter', 'challenger', 'master', 'genius']);
 
 export default async function handler(req, res) {
   const name = String(req.query.level || '').toLowerCase();
-  if (!NAMES.has(name)) return res.status(404).end();
+  const kid = String(req.query.kid || 'aden').toLowerCase();
+  if (!NAMES.has(name) || !['aden', 'chloe'].includes(kid)) return res.status(404).end();
   const token = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
   if (!token) return res.status(401).end();
   const r = await fetch(`${SUPABASE_URL}/auth/v1/user`, { headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + token } });
   if (!r.ok) return res.status(401).end();
-  const file = await readFile(path.join(process.cwd(), 'api', '_badges', `${name}.webp`));
+  const file = await readFile(path.join(process.cwd(), 'api', '_badges', kid === 'chloe' ? `chloe-${name}.webp` : `${name}.webp`));
   res.setHeader('Content-Type', 'image/webp');
   res.setHeader('Cache-Control', 'private, max-age=86400');
   return res.status(200).send(file);
