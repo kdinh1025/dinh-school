@@ -1,6 +1,6 @@
 import { ART } from './art.js';
 import { CART } from './cart.js';
-import { SKILLS, byId, check } from './mathgen.js';
+import { SKILLS, PLACEMENT, CATEGORIES, byId, check } from './mathgen.js';
 
 const SUPABASE_URL = 'https://bwkmdrxypsizbmscdlta.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_1P7n0sB-Ak1B0jlApU7HjA_NMpdRhOX';
@@ -218,19 +218,34 @@ async function mathProgress() {
   return Object.fromEntries((data || []).map(p => [p.skill_id, p.stage]));
 }
 function nextSkill(pm) { return SKILLS.find(s => (pm[s.id] || 1) < 4) || SKILLS.find(s => (pm[s.id] || 1) < 5) || SKILLS[SKILLS.length - 1]; }
+let mathCat = null;
 async function loadMath() {
-  const pm = await mathProgress(), next = nextSkill(pm), placed = Object.keys(pm).length > 0;
-  const grades = [...new Set(SKILLS.map(s => s.grade))];
-  $('mtopics').innerHTML = `<button class="topic" data-placement="1" style="border-color:#ffd166"><span><b>${placed ? 'Retake the placement check' : 'Start with the placement check'}</b><br><small>About 10 minutes. Finds your starting level.</small></span><span class="stage" style="background:#ffd166;color:#14213d">Placement</span></button>` +
-    grades.map(g => `<h2 style="margin:18px 0 6px;font-size:20px">Grade ${g}</h2>` + SKILLS.filter(s => s.grade === g).map(s => {
-      const st = pm[s.id] || 1, isNext = s.id === next.id;
-      return `<button class="topic" data-skill="${s.id}" style="${isNext ? 'border-color:#ff8a3d' : ''}"><span><b>${esc(s.name)}</b><br><small>${esc(s.strand)}${isNext ? ' · next up' : ''}</small></span><span class="stage" style="background:${st === 5 ? '#80ed99' : st >= 3 ? '#ffd166' : '#e8eef8'};color:#14213d">${STAGES[st]}</span></button>`;
-    }).join('')).join('');
+  const [pm, { data: sc }] = await Promise.all([mathProgress(), sb.from('session_scores').select('skill_id,correct').eq('child_id', S.kids.aden.id)]);
+  const best = {}; (sc || []).forEach(r => { best[r.skill_id] = Math.max(best[r.skill_id] || 0, r.correct); });
+  const next = nextSkill(pm), placed = Object.keys(pm).length > 0;
+  const head = `<button class="topic" data-placement="1" style="border-color:#ffd166"><span><b>${placed ? 'Retake the placement check' : 'Start with the placement check'}</b><br><small>About 10 minutes. Finds your starting level.</small></span><span class="stage" style="background:#ffd166;color:#14213d">Placement</span></button>
+    <button class="topic" data-skill="${next.id}" style="border-color:#ff8a3d"><span><b>Next up: ${esc(next.name)}</b><br><small>${esc(CATEGORIES.find(c => c.id === next.cat).name)} · Grade ${next.grade}</small></span><span class="stage" style="background:#ff8a3d;color:#fff">Go</span></button>`;
+  if (!mathCat) {
+    $('mtopics').innerHTML = head + `<div class="cats">${CATEGORIES.map(c => {
+      const list = SKILLS.filter(s => s.cat === c.id), done = list.filter(s => (pm[s.id] || 1) >= 5).length, prac = list.filter(s => (pm[s.id] || 1) >= 3).length;
+      return `<button class="cat" data-cat="${c.id}" style="background:${c.color}"><span class="sym">${esc(c.symbol)}</span><b>${esc(c.name)}</b><small>${list.length} skill${list.length === 1 ? "" : "s"} · ${prac} started · ${done} mastered</small><span class="cbar"><i style="width:${list.length ? prac / list.length * 100 : 0}%"></i></span></button>`;
+    }).join('')}</div>`;
+  } else {
+    const c = CATEGORIES.find(x => x.id === mathCat);
+    $('mtopics').innerHTML = `<button class="topic" data-back="1"><span><b>← All categories</b></span><span></span></button>
+      <h2 style="margin:14px 0 6px;font-size:24px;display:flex;align-items:center;gap:10px"><span class="sym small" style="background:${c.color}">${esc(c.symbol)}</span>${esc(c.name)}</h2>` +
+      SKILLS.filter(s => s.cat === mathCat).map(s => {
+        const st = pm[s.id] || 1, isNext = s.id === next.id;
+        return `<button class="topic" data-skill="${s.id}" style="${isNext ? 'border-color:#ff8a3d' : ''}"><span><b>${esc(s.name)}</b><br><small>Grade ${s.grade}${best[s.id] ? ` · best ${best[s.id]} 🏆` : ''}${isNext ? ' · next up' : ''}</small></span><span class="stage" style="background:${st === 5 ? '#80ed99' : st >= 3 ? '#ffd166' : '#e8eef8'};color:#14213d">${STAGES[st]}</span></button>`;
+      }).join('');
+  }
 }
 $('mtopics').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.placement) { S.lessonMode = 'placement'; go('lesson'); }
   else if (b.dataset.skill) { S.lessonMode = 'lesson'; S.lessonSkill = b.dataset.skill; go('lesson'); }
+  else if (b.dataset.cat) { mathCat = b.dataset.cat; loadMath(); window.scrollTo(0, 0); }
+  else if (b.dataset.back) { mathCat = null; loadMath(); }
 });
 $('contgo').onclick = async () => {
   const pm = await mathProgress();
@@ -283,14 +298,15 @@ function tickTimer() {
   if (!$('lesson').classList.contains('on')) { clearInterval(tTick); return; }
   if (left === 0 && !roundOver) endRound();
 }
-function placementSet() { const sk = SKILLS[plc.idx]; return [{ skill: sk, q: sk.make() }, { skill: sk, q: sk.make() }]; }
+function placementSet() { const sk = PLACEMENT[plc.idx]; return [{ skill: sk, q: sk.make() }, { skill: sk, q: sk.make() }]; }
 function drawL() {
   const { skill, q } = lq[li]; hints = 0; firstTry = true;
   $('ltag').textContent = `${plc ? 'Placement · ' : ''}Grade ${skill.grade} · ${skill.name}`;
   $('lcount').textContent = plc ? `Question ${li + 1} of ${lq.length}` : `${score} correct`;
   $('lprob').textContent = q.text;
   $('lin').value = ''; $('lin').disabled = false; $('lcheck').disabled = false; $('lin').classList.remove('wrong', 'right'); $('lfb').className = 'lfb'; $('lmark').className = 'badge';
-  $('lin').setAttribute('inputmode', q.fraction || ['A.MA.6.02', 'A.MA.7.01'].includes(skill.id) ? 'text' : 'numeric');
+  $('lin').setAttribute('inputmode', q.fraction || q.time || skill.signed ? 'text' : /\./.test(q.text) ? 'decimal' : 'numeric');
+  $('lin').placeholder = q.time ? '3:45' : q.fraction ? '7/6' : '';
   $('lfb').textContent = q.fraction ? 'Type your answer like 7/6.' : ''; $('lhb').style.display = 'none'; $('lhb').innerHTML = '';
   if (plc) $('lbar').innerHTML = lq.map((_, i) => `<i class="${i < li ? 'd' : i === li ? 'c' : ''}"></i>`).join('');
   $('lhint').hidden = !!plc; $('lskip').hidden = !!plc;
@@ -359,21 +375,25 @@ async function placementStep(ok) {
   setTimeout(async () => {
     li++; checking = false;
     if (li < lq.length) { drawL(); return; }
-    const sk = SKILLS[plc.idx], passed = lres.every(Boolean);
+    const sk = PLACEMENT[plc.idx], passed = lres.every(Boolean);
     if (passed) {
       plc.passed.push(sk.name); plc.fails = 0;
       await sb.from('skill_progress').upsert({ child_id: S.kids.aden.id, skill_id: sk.id, stage: 4, last_practiced: today(), updated_at: new Date().toISOString() });
     } else { plc.fails++; if (!plc.firstGap) plc.firstGap = sk; }
     plc.idx++; lres = []; li = 0;
-    if (plc.idx >= SKILLS.length || plc.fails >= 2) return finishPlacement();
+    if (plc.idx >= PLACEMENT.length || plc.fails >= 2) return finishPlacement();
     lq = placementSet(); drawL();
   }, 700);
 }
 async function finishPlacement() {
-  const start = plc.firstGap || SKILLS[SKILLS.length - 1];
+  const start = plc.firstGap || PLACEMENT[PLACEMENT.length - 1];
+  // Skills below the starting grade that weren't tested count as already practicing.
+  const pm = await mathProgress();
+  const fill = SKILLS.filter(x => Number(x.grade) < Number(start.grade) && !pm[x.id]).map(x => ({ child_id: S.kids.aden.id, skill_id: x.id, stage: 4, last_practiced: today(), updated_at: new Date().toISOString() }));
+  if (fill.length) await sb.from('skill_progress').upsert(fill);
   $('lbar').innerHTML = ''; $('lprob').textContent = 'Placement done!';
   $('ltag').textContent = 'Placement check';
-  $('lfb').textContent = `You already know ${plc.passed.length} skill${plc.passed.length === 1 ? '' : 's'}. Your starting point: ${start.name} (Grade ${start.grade}).`;
+  $('lfb').textContent = `You passed ${plc.passed.length} of the ${plc.idx} skills checked. Your starting point: ${start.name} (Grade ${start.grade}). Open Math to see all the categories.`;
   await giveStar('aden', 'Finished the placement check', 'effort');
   S.lessonMode = 'lesson'; S.lessonSkill = start.id; plc = null;
 }
