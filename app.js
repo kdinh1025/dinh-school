@@ -33,11 +33,11 @@ const S = { session: null, family: null, kids: {}, parentOK: false, kidOK: {}, p
 /* ---------- routing ---------- */
 const names = { home: 'Home', aden: "Aden's Academy", math: 'Mathematics', lesson: 'Borrowing from the tens', progress: 'My skills', explore: 'Daily Exploration',
   chloe: "Chloe's Academy", cact: 'Letters', ccount: 'Numbers', viet: 'Tiếng Việt', family: 'Family Lab', pin: 'Grown-ups', parent: 'Parent Center',
-  report: 'Tutor summaries', settings: 'Settings', kpin: 'Secret number', login: 'Sign in', setup: 'Setup' };
+  report: 'Tutor summaries', settings: 'Settings', scores: 'Scores', kpin: 'Secret number', login: 'Sign in', setup: 'Setup' };
 const parentOf = { aden: 'home', math: 'aden', lesson: 'math', progress: 'aden', explore: 'aden', chloe: 'home', cact: 'chloe', ccount: 'chloe', viet: 'chloe',
-  family: 'home', pin: 'home', parent: 'home', report: 'parent', settings: 'parent', kpin: 'home' };
+  family: 'home', pin: 'home', parent: 'home', report: 'parent', settings: 'parent', scores: 'parent', kpin: 'home' };
 const kidOf = { aden: 'aden', math: 'aden', lesson: 'aden', progress: 'aden', explore: 'aden', chloe: 'chloe', cact: 'chloe', ccount: 'chloe', viet: 'chloe' };
-const parentViews = ['parent', 'report', 'settings'];
+const parentViews = ['parent', 'report', 'settings', 'scores'];
 
 function show(v) {
   if (!names[v]) v = 'home';
@@ -52,7 +52,7 @@ function show(v) {
   const chain = []; let c = v; while (c) { chain.unshift(c); c = parentOf[c]; }
   $('crumbs').innerHTML = (v === 'login' || v === 'setup') ? '' : chain.map((k, i) => i < chain.length - 1 ? `<button data-go="${k}">${names[k]}</button> ›` : `<span>${names[k]}</span>`).join(' ');
   const start = { kpin: startKpin, pin: resetPin, lesson: startLesson, viet: startViet, cact: startLetters, ccount: startCount, aden: loadAden, progress: loadProgress,
-    math: loadMath, parent: loadParent, report: loadReport, settings: loadSettings, explore: startExplore };
+    math: loadMath, parent: loadParent, scores: loadScores, report: loadReport, settings: loadSettings, explore: startExplore };
   if (start[v]) start[v]();
   window.scrollTo(0, 0);
 }
@@ -249,17 +249,31 @@ function startLesson() {
     plc = { idx: 0, fails: 0, passed: [], firstGap: null };
     names.lesson = 'Placement check';
     lq = placementSet();
-    $('ltimer').hidden = true;
+    $('ltimer').hidden = true; $('lboard').hidden = true;
   } else {
     plc = null;
     const sk = byId[S.lessonSkill] || SKILLS[0];
     names.lesson = sk.name;
     lq = [{ skill: sk, q: sk.make() }];
-    tEnd = Date.now() + ROUND * 1000; $('ltimer').hidden = false; tickTimer();
+    tEnd = Date.now() + ROUND * 1000; $('ltimer').hidden = false; tickTimer(); loadBoard(sk.id);
     tTick = setInterval(tickTimer, 250);
   }
   const cr = document.querySelector('#crumbs span'); if (cr) cr.textContent = names.lesson;
   drawL();
+}
+const fmtDate = iso => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ' ' + new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+async function loadBoard(skillId, justId) {
+  const box = $('lboard');
+  const { data } = await sb.from('session_scores').select('id,correct,answered,created_at').eq('child_id', S.kids.aden.id).eq('skill_id', skillId).order('created_at', { ascending: false }).limit(100);
+  const rows = data || [];
+  if (!rows.length) { box.hidden = false; box.innerHTML = '<h3>Scoreboard</h3><p class="tag">First round on this skill. Set the score to beat!</p>'; return; }
+  const best = rows.reduce((m, r) => r.correct > m.correct ? r : m, rows[0]);
+  box.hidden = false;
+  box.innerHTML = `<h3>Scoreboard</h3>
+    <div class="beat"><div><b>${best.correct}</b><small>Score to beat 🏆</small></div><div><b>${rows.length}</b><small>Rounds played</small></div><div><b>${rows[0].correct}</b><small>Last round</small></div></div>
+    <table class="btable"><thead><tr><th>When</th><th>Correct</th><th>Answered</th></tr></thead><tbody>
+    ${rows.slice(0, 5).map(r => `<tr class="${r.id === best.id ? 'best' : ''}${r.id === justId ? ' now' : ''}"><td>${esc(fmtDate(r.created_at))}${r.id === justId ? ' (now)' : ''}</td><td>${r.correct}${r.id === best.id ? ' 🏆' : ''}</td><td>${r.answered}</td></tr>`).join('')}
+    </tbody></table>`;
 }
 function tickTimer() {
   const left = Math.max(0, Math.ceil((tEnd - Date.now()) / 1000));
@@ -332,7 +346,8 @@ async function endRound() {
   const answered = lres.length;
   const { data: prev } = await sb.from('session_scores').select('correct').eq('child_id', S.kids.aden.id).eq('skill_id', sk.id).order('correct', { ascending: false }).limit(1);
   const best = prev && prev[0] ? prev[0].correct : 0;
-  await sb.from('session_scores').insert({ child_id: S.kids.aden.id, skill_id: sk.id, correct: score, answered, seconds: ROUND });
+  const { data: ins } = await sb.from('session_scores').insert({ child_id: S.kids.aden.id, skill_id: sk.id, correct: score, answered, seconds: ROUND }).select('id').single();
+  loadBoard(sk.id, ins && ins.id);
   $('lfb').textContent = score > best ? `New personal best! (Before: ${best}) 🏆` : `Your best for this skill: ${best}. Keep going!`;
   $('lagain').hidden = false;
   if (score > 0) await giveStar('aden', `${sk.name}: ${score} correct in 5 minutes`, score > best ? 'improvement' : 'effort');
@@ -491,7 +506,7 @@ const fam = [['Family quiz night', 'Questions for both levels, Chloe answers wit
 $('fgrid').innerHTML = fam.map(f => `<button class="fcard" data-soon="${f[0]}"><b>${f[0]}</b><span class="note">${f[1]}</span></button>`).join('');
 
 /* ---------- Parent ---------- */
-const pn = [['Overview', 'parent'], ['Tutor summaries', 'report'], ['Settings', 'settings']];
+const pn = [['Overview', 'parent'], ['Scores', 'scores'], ['Tutor summaries', 'report'], ['Settings', 'settings']];
 $('pnav').innerHTML = pn.map(p => `<button data-go="${p[1]}">${p[0]}</button>`).join('') + '<button data-go="home">Lock & exit</button>';
 async function kidSummary(kid) {
   const child = S.kids[kid]; const week = new Date(); week.setDate(week.getDate() - 7);
@@ -536,6 +551,18 @@ $('rgrid').addEventListener('click', async e => {
   loadReport();
 });
 
+async function loadScores() {
+  const child = S.kids.aden; if (!child) return;
+  $('scoregrid').innerHTML = '<p class="note">Loading…</p>';
+  const { data } = await sb.from('session_scores').select('correct,answered,created_at,skill_id,skills(name,grade_level)').eq('child_id', child.id).order('created_at', { ascending: false }).limit(200);
+  const rows = data || [];
+  if (!rows.length) { $('scoregrid').innerHTML = '<section class="kid"><h2>Aden</h2><p class="note">No rounds played yet.</p></section>'; return; }
+  const by = {};
+  rows.forEach(r => { const k = r.skill_id; (by[k] ||= { name: r.skills?.name || k, grade: r.skills?.grade_level || '', n: 0, best: 0, last: null, first: null }); const b = by[k]; b.n++; b.best = Math.max(b.best, r.correct); if (!b.last) b.last = r.correct; b.first = r.correct; });
+  const summary = `<section class="kid" style="grid-column:1/-1"><h2>Aden · best by skill</h2><table><thead><tr><th>Skill</th><th>Grade</th><th>Rounds</th><th>Best</th><th>First → last</th></tr></thead><tbody>${Object.values(by).map(b => `<tr><td>${esc(b.name)}</td><td>${esc(b.grade)}</td><td>${b.n}</td><td>${b.best}</td><td>${b.first} → ${b.last}</td></tr>`).join('')}</tbody></table></section>`;
+  const all = `<section class="kid" style="grid-column:1/-1"><h2>Every round</h2><table><thead><tr><th>When</th><th>Skill</th><th>Correct</th><th>Answered</th><th>Accuracy</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(fmtDate(r.created_at))}</td><td>${esc(r.skills?.name || r.skill_id)}</td><td>${r.correct}</td><td>${r.answered}</td><td>${r.answered ? Math.round(r.correct / r.answered * 100) : 0}%</td></tr>`).join('')}</tbody></table></section>`;
+  $('scoregrid').innerHTML = summary + all;
+}
 async function loadSettings() {
   $('capin').value = Number(S.family.monthly_ai_cap_usd);
   $('acctmail').textContent = 'Signed in as ' + (S.session.user.email || '');
