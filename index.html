@@ -309,9 +309,11 @@ h1,h2{line-height:1.08;margin:0}
   <div class="lbar" id="lbar"></div>
   <div class="lgrid">
     <section class="panel">
-      <div class="tag"><span id="ltag"></span> · Question <span id="lnum">1</span> of <span id="ltot">5</span></div>
+      <div class="tag"><span id="ltag"></span> · <span id="lcount"></span></div>
+      <div class="timer" id="ltimer" hidden></div>
       <div class="prob" id="lprob">52 − 17</div>
-      <div class="ans"><input id="lin" inputmode="numeric" aria-label="Your answer" autocomplete="off"><button class="go" id="lcheck">Check</button></div>
+      <div class="ans"><input id="lin" inputmode="numeric" aria-label="Your answer" autocomplete="off"><button class="go" id="lcheck">Check</button><button class="go" id="lskip" type="button" style="background:#e8eef8;box-shadow:0 4px 0 #c9d6ea" hidden>Skip</button></div>
+      <div class="row" id="lagain" hidden style="justify-content:center;margin-top:14px"><button class="go" id="lagainb" type="button">Play again</button></div>
       <div style="text-align:center;margin-top:12px"><button class="go" id="lhint" style="background:#bfe3ff;box-shadow:0 4px 0 #7cc6ff">💡 Hint</button></div>
       <div class="hintbox" id="lhb"></div>
       <div class="lfb" id="lfb"></div>
@@ -490,6 +492,10 @@ h1,h2{line-height:1.08;margin:0}
   </div>
 </main>
 
+<style>
+.timer{text-align:center;font-size:clamp(28px,5vw,40px);font-weight:800;color:#ff5d8f;margin-top:8px}
+.timer.low{animation:pulse 1s infinite}
+</style>
 <!-- SOON DIALOG -->
 <style>
 #soon{position:fixed;inset:0;background:#0007;display:none;align-items:center;justify-content:center;padding:16px;z-index:9}

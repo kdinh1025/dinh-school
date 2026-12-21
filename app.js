@@ -238,67 +238,98 @@ $('contgo').onclick = async () => {
   go('lesson');
 };
 
-/* ---------- Aden lesson and placement ---------- */
-let lq = [], li = 0, hints = 0, lres = [], lconvo = {}, lmsgs = [], plc = null;
+/* ---------- Aden lesson (5-minute round) and placement ---------- */
+const ROUND = 300;
+let lq = [], li = 0, hints = 0, lres = [], lconvo = {}, lmsgs = [], plc = null, score = 0, firstTry = true, tEnd = 0, tTick = null, roundOver = false;
 function startLesson() {
-  li = 0; lres = []; lconvo = {}; lmsgs = []; checking = false;
+  li = 0; lres = []; lconvo = {}; lmsgs = []; checking = false; score = 0; roundOver = false; clearInterval(tTick);
+  $('lagain').hidden = true;
   $('chat').innerHTML = ''; bubble($('chat'), 'assistant', "Hi Aden! I'm your math tutor, and I'm an AI. Stuck? Ask me, and I'll give you a clue, not the answer.");
   if (S.lessonMode === 'placement') {
     plc = { idx: 0, fails: 0, passed: [], firstGap: null };
     names.lesson = 'Placement check';
     lq = placementSet();
+    $('ltimer').hidden = true;
   } else {
     plc = null;
     const sk = byId[S.lessonSkill] || SKILLS[0];
     names.lesson = sk.name;
-    lq = Array.from({ length: 5 }, () => ({ skill: sk, q: sk.make() }));
+    lq = [{ skill: sk, q: sk.make() }];
+    tEnd = Date.now() + ROUND * 1000; $('ltimer').hidden = false; tickTimer();
+    tTick = setInterval(tickTimer, 250);
   }
   const cr = document.querySelector('#crumbs span'); if (cr) cr.textContent = names.lesson;
   drawL();
 }
+function tickTimer() {
+  const left = Math.max(0, Math.ceil((tEnd - Date.now()) / 1000));
+  $('ltimer').textContent = `⏱ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}   ⭐ ${score}`;
+  $('ltimer').classList.toggle('low', left <= 30);
+  $('lbar').innerHTML = `<i class="d" style="flex:${ROUND - left}"></i><i style="flex:${left || 0.001}"></i>`;
+  if (!$('lesson').classList.contains('on')) { clearInterval(tTick); return; }
+  if (left === 0 && !roundOver) endRound();
+}
 function placementSet() { const sk = SKILLS[plc.idx]; return [{ skill: sk, q: sk.make() }, { skill: sk, q: sk.make() }]; }
 function drawL() {
-  const { skill, q } = lq[li]; hints = 0;
+  const { skill, q } = lq[li]; hints = 0; firstTry = true;
   $('ltag').textContent = `${plc ? 'Placement · ' : ''}Grade ${skill.grade} · ${skill.name}`;
-  $('lprob').textContent = q.text; $('lnum').textContent = li + 1; $('ltot').textContent = lq.length;
-  $('lin').value = ''; $('lin').setAttribute('inputmode', q.fraction || ['A.MA.6.02', 'A.MA.7.01'].includes(skill.id) ? 'text' : 'numeric');
+  $('lcount').textContent = plc ? `Question ${li + 1} of ${lq.length}` : `${score} correct`;
+  $('lprob').textContent = q.text;
+  $('lin').value = ''; $('lin').disabled = false; $('lcheck').disabled = false;
+  $('lin').setAttribute('inputmode', q.fraction || ['A.MA.6.02', 'A.MA.7.01'].includes(skill.id) ? 'text' : 'numeric');
   $('lfb').textContent = q.fraction ? 'Type your answer like 7/6.' : ''; $('lhb').style.display = 'none'; $('lhb').innerHTML = '';
-  $('lbar').innerHTML = lq.map((_, i) => `<i class="${i < li ? 'd' : i === li ? 'c' : ''}"></i>`).join('');
-  $('lhint').hidden = !!plc;
+  if (plc) $('lbar').innerHTML = lq.map((_, i) => `<i class="${i < li ? 'd' : i === li ? 'c' : ''}"></i>`).join('');
+  $('lhint').hidden = !!plc; $('lskip').hidden = !!plc;
   $('lin').focus();
 }
 $('lhint').onclick = () => {
+  if (roundOver) return;
   const { q } = lq[li]; if (hints < 3) hints++;
   $('lhb').style.display = 'block'; $('lhb').innerHTML = `<b>Hint ${hints} of 3:</b> ${esc(q.hints[hints - 1])}`;
   if (q.blocks && hints === 2) $('lhb').insertAdjacentHTML('beforeend', `<div class="blocks"><div>${'<span class="ten"></span>'.repeat(q.blocks.tens)}</div><div>${'<span class="one"></span>'.repeat(q.blocks.ones)}</div></div>`);
 };
+function nextQ() { const sk = lq[li].skill; lq.push({ skill: sk, q: sk.make() }); li++; drawL(); }
+$('lskip').onclick = () => {
+  if (roundOver || plc || checking) return;
+  const { skill, q } = lq[li];
+  if (firstTry) recordAttempt('aden', skill.id, null, { text: q.text }, '', false, hints, 'skipped');
+  lres.push(null); nextQ();
+};
 let checking = false;
 async function checkL() {
-  if (checking || li >= lq.length) return;
+  if (checking || roundOver || li >= lq.length) return;
   const { skill, q } = lq[li]; const v = $('lin').value.trim(); if (!v) return;
   const res = check(q, v);
   if (res.unreadable) { $('lfb').textContent = q.fraction ? 'Type a fraction like 7/6.' : 'Type a number.'; return; }
   checking = true;
-  await recordAttempt('aden', skill.id, null, { text: q.text }, v, res.ok, hints, res.ok ? null : 'wrong');
-  if (plc) return placementStep(res.ok);
+  if (plc) { await recordAttempt('aden', skill.id, null, { text: q.text }, v, res.ok, hints, res.ok ? null : 'wrong'); return placementStep(res.ok); }
+  if (firstTry) recordAttempt('aden', skill.id, null, { text: q.text }, v, res.ok, hints, res.ok ? null : 'wrong');
+  firstTry = false;
   if (res.ok) {
-    lres.push(hints);
-    $('lfb').textContent = hints ? `Correct! You used ${hints} hint${hints > 1 ? 's' : ''}. Nice persistence.` : 'Correct, no hints! ⭐';
-    setTimeout(async () => {
-      li++; checking = false;
-      if (li < lq.length) drawL();
-      else {
-        $('lbar').innerHTML = lq.map(() => '<i class="d"></i>').join(''); $('lprob').textContent = 'Lesson done!';
-        const clean = lres.filter(h => h === 0).length;
-        $('lfb').textContent = `${clean} of 5 without hints. Practice again on another day to move toward Mastered.`;
-        await giveStar('aden', `Finished: ${skill.name}`, clean >= 4 ? 'mastery' : 'effort');
-      }
-    }, 1200);
+    score++; lres.push(hints);
+    $('lcount').textContent = `${score} correct`;
+    $('lfb').textContent = hints ? 'Correct! Nice persistence.' : 'Correct! ⭐';
+    setTimeout(() => { checking = false; if (!roundOver) nextQ(); }, 600);
   } else {
     checking = false;
-    $('lfb').textContent = `Not quite. Try again, use a hint, or ask the tutor.`;
+    $('lfb').textContent = 'Not quite. Try again, use a hint, ask the tutor, or skip.';
   }
 }
+async function endRound() {
+  roundOver = true; clearInterval(tTick);
+  const sk = lq[li].skill;
+  $('lin').disabled = true; $('lcheck').disabled = true; $('lskip').hidden = true; $('lhint').hidden = true; $('lhb').style.display = 'none';
+  $('ltimer').textContent = "⏱ Time's up!"; $('ltimer').classList.remove('low');
+  $('lprob').textContent = `${score} correct!`;
+  const answered = lres.length;
+  const { data: prev } = await sb.from('session_scores').select('correct').eq('child_id', S.kids.aden.id).eq('skill_id', sk.id).order('correct', { ascending: false }).limit(1);
+  const best = prev && prev[0] ? prev[0].correct : 0;
+  await sb.from('session_scores').insert({ child_id: S.kids.aden.id, skill_id: sk.id, correct: score, answered, seconds: ROUND });
+  $('lfb').textContent = score > best ? `New personal best! (Before: ${best}) 🏆` : `Your best for this skill: ${best}. Keep going!`;
+  $('lagain').hidden = false;
+  if (score > 0) await giveStar('aden', `${sk.name}: ${score} correct in 5 minutes`, score > best ? 'improvement' : 'effort');
+}
+$('lagainb').onclick = () => { S.lessonMode = 'lesson'; startLesson(); };
 async function placementStep(ok) {
   lres.push(ok);
   $('lfb').textContent = ok ? 'Got it!' : 'OK, noted.';
