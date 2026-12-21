@@ -308,13 +308,15 @@ h1,h2{line-height:1.08;margin:0}
 <main class="view" id="lesson"><div class="wrap">
   <div class="lbar" id="lbar"></div>
   <div class="lgrid">
-    <section class="panel">
+    <section class="panel" id="lpanel">
       <div class="tag"><span id="ltag"></span> · <span id="lcount"></span></div>
+      <div class="trickcard" id="ltc"></div>
       <div class="timer" id="ltimer" hidden></div>
-      <div class="prob" id="lprob">52 − 17</div>
+      <div class="prob" id="lprob"></div>
+      <div class="pic" id="lpic"></div>
       <div class="ans"><span class="badge" id="lmark" aria-live="polite"></span><input id="lin" inputmode="numeric" aria-label="Your answer" autocomplete="off"><button class="go" id="lcheck">Check</button><button class="go" id="lskip" type="button" style="background:#e8eef8;box-shadow:0 4px 0 #c9d6ea" hidden>Skip</button></div>
       <div class="row" id="lagain" hidden style="justify-content:center;margin-top:14px"><button class="go" id="lagainb" type="button">Play again</button></div>
-      <div style="text-align:center;margin-top:12px"><button class="go" id="lhint" style="background:#bfe3ff;box-shadow:0 4px 0 #7cc6ff">💡 Hint</button></div>
+      <div class="hintrow" style="text-align:center;margin-top:12px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button class="go" id="lhint" style="background:#bfe3ff;box-shadow:0 4px 0 #7cc6ff">💡 Hint</button><button class="go" id="ltrickb" type="button" style="background:#ffe8a3;box-shadow:0 4px 0 #e0b84a">⚡ Trick</button></div>
       <div class="hintbox" id="lhb"></div>
       <div class="lfb" id="lfb"></div>
       <div class="board" id="lboard" hidden></div>
@@ -534,6 +536,20 @@ h1,h2{line-height:1.08;margin:0}
 .sym{width:58px;height:58px;border-radius:16px;background:#ffffffe6;color:#1d2b4f;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:900;margin-bottom:4px}
 .sym.small{width:44px;height:44px;font-size:22px;color:#fff;background:none}
 .cbar{display:block;height:6px;border-radius:9px;background:#ffffff55;margin-top:auto}.cbar i{display:block;height:100%;border-radius:9px;background:#fff}
+</style>
+<style>
+.trickcard{display:none;background:linear-gradient(135deg,#fff6dc,#ffe8f0);border:3px solid #ffd166;border-radius:20px;padding:18px;margin-top:10px;color:#1d2b4f}
+.showtrick .trickcard{display:block}
+.showtrick #ltimer,.showtrick #lprob,.showtrick #lpic,.showtrick .ans,.showtrick .hintrow,.showtrick #lhb,.showtrick #lfb,.showtrick #lagain{display:none!important}
+.trickcard .meth{display:inline-block;font-size:13px;font-weight:800;border-radius:99px;padding:3px 10px;background:#1d2b4f;color:#fff}
+.trickcard h3{font-size:clamp(22px,4vw,28px);margin:10px 0 8px}
+.trickcard ol{margin:0 0 10px;padding-left:22px;font-size:17px;line-height:1.5}
+.trickcard .ex{background:#fff;border-radius:14px;padding:10px 14px;font-size:18px;font-weight:700}
+.trickcard .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.prob.long{font-size:clamp(20px,3.4vw,28px);line-height:1.35;letter-spacing:0}
+.pic{text-align:center}.pic svg{max-width:100%;height:auto}
+.step-n{display:inline-flex;width:30px;height:30px;border-radius:50%;background:#1d2b4f;color:#fff;align-items:center;justify-content:center;font-weight:800;font-size:14px;margin-right:10px;flex:none}
+.meth-s{font-size:11px;font-weight:800;border-radius:99px;padding:2px 8px;background:#eef3fb;color:#1d2b4f;margin-left:6px}
 </style>
 <!-- SOON DIALOG -->
 <style>

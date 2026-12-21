@@ -1,6 +1,6 @@
 import { ART } from './art.js';
 import { CART } from './cart.js';
-import { SKILLS, PLACEMENT, CATEGORIES, byId, check } from './mathgen.js';
+import { SKILLS, PLACEMENT, CATEGORIES, byId, check, courseOf } from './mathgen.js';
 
 const SUPABASE_URL = 'https://bwkmdrxypsizbmscdlta.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_1P7n0sB-Ak1B0jlApU7HjA_NMpdRhOX';
@@ -227,16 +227,16 @@ async function loadMath() {
     <button class="topic" data-skill="${next.id}" style="border-color:#ff8a3d"><span><b>Next up: ${esc(next.name)}</b><br><small>${esc(CATEGORIES.find(c => c.id === next.cat).name)} · Grade ${next.grade}</small></span><span class="stage" style="background:#ff8a3d;color:#fff">Go</span></button>`;
   if (!mathCat) {
     $('mtopics').innerHTML = head + `<div class="cats">${CATEGORIES.map(c => {
-      const list = SKILLS.filter(s => s.cat === c.id), done = list.filter(s => (pm[s.id] || 1) >= 5).length, prac = list.filter(s => (pm[s.id] || 1) >= 3).length;
+      const list = courseOf(c.id), done = list.filter(s => (pm[s.id] || 1) >= 5).length, prac = list.filter(s => (pm[s.id] || 1) >= 3).length;
       return `<button class="cat" data-cat="${c.id}" style="background:${c.color}"><span class="sym">${esc(c.symbol)}</span><b>${esc(c.name)}</b><small>${list.length} skill${list.length === 1 ? "" : "s"} · ${prac} started · ${done} mastered</small><span class="cbar"><i style="width:${list.length ? prac / list.length * 100 : 0}%"></i></span></button>`;
     }).join('')}</div>`;
   } else {
     const c = CATEGORIES.find(x => x.id === mathCat);
     $('mtopics').innerHTML = `<button class="topic" data-back="1"><span><b>← All categories</b></span><span></span></button>
       <h2 style="margin:14px 0 6px;font-size:24px;display:flex;align-items:center;gap:10px"><span class="sym small" style="background:${c.color}">${esc(c.symbol)}</span>${esc(c.name)}</h2>` +
-      SKILLS.filter(s => s.cat === mathCat).map(s => {
+      courseOf(mathCat).map((s, i) => {
         const st = pm[s.id] || 1, isNext = s.id === next.id;
-        return `<button class="topic" data-skill="${s.id}" style="${isNext ? 'border-color:#ff8a3d' : ''}"><span><b>${esc(s.name)}</b><br><small>Grade ${s.grade}${best[s.id] ? ` · best ${best[s.id]} 🏆` : ''}${isNext ? ' · next up' : ''}</small></span><span class="stage" style="background:${st === 5 ? '#80ed99' : st >= 3 ? '#ffd166' : '#e8eef8'};color:#14213d">${STAGES[st]}</span></button>`;
+        return `<button class="topic" data-skill="${s.id}" style="${isNext ? 'border-color:#ff8a3d' : ''}"><span style="display:flex;align-items:center"><span class="step-n">${i + 1}</span><span><b>${esc(s.name)}</b><span class="meth-s">${esc(s.trick.method)}</span><br><small>Grade ${s.grade}${best[s.id] ? ` · best ${best[s.id]} 🏆` : ''}${isNext ? ' · next up' : ''}</small></span></span><span class="stage" style="background:${st === 5 ? '#80ed99' : st >= 3 ? '#ffd166' : '#e8eef8'};color:#14213d">${STAGES[st]}</span></button>`;
       }).join('');
   }
 }
@@ -264,14 +264,14 @@ function startLesson() {
     plc = { idx: 0, fails: 0, passed: [], firstGap: null };
     names.lesson = 'Placement check';
     lq = placementSet();
-    $('ltimer').hidden = true; $('lboard').hidden = true;
+    $('ltimer').hidden = true; $('lboard').hidden = true; $('lpanel').classList.remove('showtrick');
   } else {
     plc = null;
     const sk = byId[S.lessonSkill] || SKILLS[0];
     names.lesson = sk.name;
     lq = [{ skill: sk, q: sk.make() }];
-    tEnd = Date.now() + ROUND * 1000; $('ltimer').hidden = false; tickTimer(); loadBoard(sk.id);
-    tTick = setInterval(tickTimer, 250);
+    loadBoard(sk.id);
+    showTrick(sk, true);
   }
   const cr = document.querySelector('#crumbs span'); if (cr) cr.textContent = names.lesson;
   drawL();
@@ -298,18 +298,36 @@ function tickTimer() {
   if (!$('lesson').classList.contains('on')) { clearInterval(tTick); return; }
   if (left === 0 && !roundOver) endRound();
 }
+function trickHTML(sk, before) {
+  const t = sk.trick;
+  return `<span class="meth">${esc(t.method)}</span><h3>⚡ ${esc(t.title)}</h3><ol>${t.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol><div class="ex">Example: ${esc(t.example)}</div>
+    <div class="row">${before ? '<button class="go" id="ltcgo" type="button">Start 5-minute round ▶</button>' : '<button class="go" id="ltcback" type="button">Back to my round</button>'}</div>
+    ${before ? '<p class="tag" style="margin-top:10px">Play on 3 different days to master it.</p>' : ''}`;
+}
+function showTrick(sk, before) {
+  $('lpanel').classList.add('showtrick'); $('ltc').innerHTML = trickHTML(sk, before);
+  if (before) { $('ltimer').hidden = true; $('lcount').textContent = 'Trick of the day'; }
+}
+$('ltc').addEventListener('click', e => {
+  if (e.target.id === 'ltcgo') {
+    $('lpanel').classList.remove('showtrick');
+    tEnd = Date.now() + ROUND * 1000; $('ltimer').hidden = false; clearInterval(tTick); tickTimer(); tTick = setInterval(tickTimer, 250);
+    drawL();
+  } else if (e.target.id === 'ltcback') { $('lpanel').classList.remove('showtrick'); $('lin').focus(); }
+});
+$('ltrickb').onclick = () => { if (!plc && lq[li]) showTrick(lq[li].skill, false); };
 function placementSet() { const sk = PLACEMENT[plc.idx]; return [{ skill: sk, q: sk.make() }, { skill: sk, q: sk.make() }]; }
 function drawL() {
   const { skill, q } = lq[li]; hints = 0; firstTry = true;
   $('ltag').textContent = `${plc ? 'Placement · ' : ''}Grade ${skill.grade} · ${skill.name}`;
   $('lcount').textContent = plc ? `Question ${li + 1} of ${lq.length}` : `${score} correct`;
-  $('lprob').textContent = q.text;
+  $('lprob').textContent = q.text; $('lprob').classList.toggle('long', q.text.length > 18); $('lpic').innerHTML = q.svg || '';
   $('lin').value = ''; $('lin').disabled = false; $('lcheck').disabled = false; $('lin').classList.remove('wrong', 'right'); $('lfb').className = 'lfb'; $('lmark').className = 'badge';
   $('lin').setAttribute('inputmode', q.fraction || q.time || skill.signed ? 'text' : /\./.test(q.text) ? 'decimal' : 'numeric');
   $('lin').placeholder = q.time ? '3:45' : q.fraction ? '7/6' : '';
   $('lfb').textContent = q.fraction ? 'Type your answer like 7/6.' : ''; $('lhb').style.display = 'none'; $('lhb').innerHTML = '';
   if (plc) $('lbar').innerHTML = lq.map((_, i) => `<i class="${i < li ? 'd' : i === li ? 'c' : ''}"></i>`).join('');
-  $('lhint').hidden = !!plc; $('lskip').hidden = !!plc;
+  $('lhint').hidden = !!plc; $('lskip').hidden = !!plc; $('ltrickb').hidden = !!plc;
   $('lin').focus();
 }
 $('lhint').onclick = () => {
@@ -356,7 +374,7 @@ function flash(ok) {
 async function endRound() {
   roundOver = true; clearInterval(tTick);
   const sk = lq[li].skill;
-  $('lin').disabled = true; $('lcheck').disabled = true; $('lskip').hidden = true; $('lhint').hidden = true; $('lhb').style.display = 'none';
+  $('lin').disabled = true; $('lcheck').disabled = true; $('lskip').hidden = true; $('lhint').hidden = true; $('ltrickb').hidden = true; $('lhb').style.display = 'none'; $('lpic').innerHTML = '';
   $('ltimer').textContent = "⏱ Time's up!"; $('ltimer').classList.remove('low');
   $('lprob').textContent = `${score} correct!`;
   const answered = lres.length;
@@ -368,7 +386,7 @@ async function endRound() {
   $('lagain').hidden = false;
   if (score > 0) await giveStar('aden', `${sk.name}: ${score} correct in 5 minutes`, score > best ? 'improvement' : 'effort');
 }
-$('lagainb').onclick = () => { S.lessonMode = 'lesson'; startLesson(); };
+$('lagainb').onclick = () => { S.lessonMode = 'lesson'; startLesson(); const g = $('ltcgo'); if (g) g.click(); };
 async function placementStep(ok) {
   lres.push(ok);
   $('lfb').textContent = ok ? 'Got it!' : 'OK, noted.';
