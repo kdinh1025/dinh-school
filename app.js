@@ -275,7 +275,7 @@ function drawL() {
   $('ltag').textContent = `${plc ? 'Placement · ' : ''}Grade ${skill.grade} · ${skill.name}`;
   $('lcount').textContent = plc ? `Question ${li + 1} of ${lq.length}` : `${score} correct`;
   $('lprob').textContent = q.text;
-  $('lin').value = ''; $('lin').disabled = false; $('lcheck').disabled = false;
+  $('lin').value = ''; $('lin').disabled = false; $('lcheck').disabled = false; $('lin').classList.remove('wrong', 'right'); $('lfb').className = 'lfb'; $('lmark').className = 'badge';
   $('lin').setAttribute('inputmode', q.fraction || ['A.MA.6.02', 'A.MA.7.01'].includes(skill.id) ? 'text' : 'numeric');
   $('lfb').textContent = q.fraction ? 'Type your answer like 7/6.' : ''; $('lhb').style.display = 'none'; $('lhb').innerHTML = '';
   if (plc) $('lbar').innerHTML = lq.map((_, i) => `<i class="${i < li ? 'd' : i === li ? 'c' : ''}"></i>`).join('');
@@ -302,9 +302,10 @@ async function checkL() {
   const res = check(q, v);
   if (res.unreadable) { $('lfb').textContent = q.fraction ? 'Type a fraction like 7/6.' : 'Type a number.'; return; }
   checking = true;
-  if (plc) { await recordAttempt('aden', skill.id, null, { text: q.text }, v, res.ok, hints, res.ok ? null : 'wrong'); return placementStep(res.ok); }
+  if (plc) { flash(res.ok); await recordAttempt('aden', skill.id, null, { text: q.text }, v, res.ok, hints, res.ok ? null : 'wrong'); return placementStep(res.ok); }
   if (firstTry) recordAttempt('aden', skill.id, null, { text: q.text }, v, res.ok, hints, res.ok ? null : 'wrong');
   firstTry = false;
+  flash(res.ok);
   if (res.ok) {
     score++; lres.push(hints);
     $('lcount').textContent = `${score} correct`;
@@ -312,8 +313,15 @@ async function checkL() {
     setTimeout(() => { checking = false; if (!roundOver) nextQ(); }, 600);
   } else {
     checking = false;
-    $('lfb').textContent = 'Not quite. Try again, use a hint, ask the tutor, or skip.';
+    $('lfb').textContent = '✗ Not quite. Try again, use a hint, ask the tutor, or skip.';
   }
+}
+function flash(ok) {
+  const m = $('lmark'), inp = $('lin');
+  m.className = 'badge'; void m.offsetWidth; m.textContent = ok ? '✓' : '✗'; m.classList.add(ok ? 'yes' : 'no'); m.setAttribute('aria-label', ok ? 'Correct' : 'Wrong');
+  inp.classList.remove('wrong', 'right'); void inp.offsetWidth; inp.classList.add(ok ? 'right' : 'wrong');
+  $('lfb').className = 'lfb ' + (ok ? 'good' : 'bad');
+  if (!ok) { inp.select(); try { navigator.vibrate && navigator.vibrate(120); } catch (e) {} }
 }
 async function endRound() {
   roundOver = true; clearInterval(tTick);
@@ -354,6 +362,7 @@ async function finishPlacement() {
   await giveStar('aden', 'Finished the placement check', 'effort');
   S.lessonMode = 'lesson'; S.lessonSkill = start.id; plc = null;
 }
+$('lin').addEventListener('input', () => { $('lin').classList.remove('wrong'); if ($('lmark').classList.contains('no')) $('lmark').className = 'badge'; });
 $('lcheck').onclick = checkL; $('lin').addEventListener('keydown', e => { if (e.key === 'Enter') checkL(); });
 const quick = ['Can you give me a clue?', 'Why does this work?', 'Is there another way?'];
 $('chips').innerHTML = quick.map(q => `<button type="button" data-q="${esc(q)}">${esc(q)}</button>`).join('');

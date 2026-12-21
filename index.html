@@ -312,7 +312,7 @@ h1,h2{line-height:1.08;margin:0}
       <div class="tag"><span id="ltag"></span> · <span id="lcount"></span></div>
       <div class="timer" id="ltimer" hidden></div>
       <div class="prob" id="lprob">52 − 17</div>
-      <div class="ans"><input id="lin" inputmode="numeric" aria-label="Your answer" autocomplete="off"><button class="go" id="lcheck">Check</button><button class="go" id="lskip" type="button" style="background:#e8eef8;box-shadow:0 4px 0 #c9d6ea" hidden>Skip</button></div>
+      <div class="ans"><span class="badge" id="lmark" aria-live="polite"></span><input id="lin" inputmode="numeric" aria-label="Your answer" autocomplete="off"><button class="go" id="lcheck">Check</button><button class="go" id="lskip" type="button" style="background:#e8eef8;box-shadow:0 4px 0 #c9d6ea" hidden>Skip</button></div>
       <div class="row" id="lagain" hidden style="justify-content:center;margin-top:14px"><button class="go" id="lagainb" type="button">Play again</button></div>
       <div style="text-align:center;margin-top:12px"><button class="go" id="lhint" style="background:#bfe3ff;box-shadow:0 4px 0 #7cc6ff">💡 Hint</button></div>
       <div class="hintbox" id="lhb"></div>
@@ -495,6 +495,16 @@ h1,h2{line-height:1.08;margin:0}
 <style>
 .timer{text-align:center;font-size:clamp(28px,5vw,40px);font-weight:800;color:#ff5d8f;margin-top:8px}
 .timer.low{animation:pulse 1s infinite}
+</style>
+<style>
+.badge{width:64px;height:64px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:40px;font-weight:900;color:#fff;visibility:hidden}
+.badge.no{visibility:visible;background:#e63946;box-shadow:0 4px 0 #a4161a;animation:badgepop .35s ease-out}
+.badge.yes{visibility:visible;background:#2ec4b6;box-shadow:0 4px 0 #1b9e8a;animation:badgepop .35s ease-out}
+@keyframes badgepop{0%{transform:scale(.3)}70%{transform:scale(1.15)}100%{transform:scale(1)}}
+.ans input.wrong{border-color:#e63946!important;background:#ffe5e8!important;animation:shake .4s}
+.ans input.right{border-color:#2ec4b6!important;background:#dcfaf2!important}
+.lfb.bad{color:#e63946;font-weight:700}
+.lfb.good{color:#1b9e8a;font-weight:700}
 </style>
 <!-- SOON DIALOG -->
 <style>
