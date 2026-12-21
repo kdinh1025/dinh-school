@@ -28,7 +28,7 @@ const say = (t, lang) => {
 };
 
 /* ---------- state ---------- */
-const S = { session: null, family: null, kids: {}, parentOK: false, kidOK: {}, pendingView: 'aden', targets: {} };
+const S = { session: null, family: null, kids: {}, parentOK: false, kidOK: {}, pendingView: 'aden', targets: {}, badges: {} };
 
 /* ---------- routing ---------- */
 const names = { home: 'Home', aden: "Aden's Academy", math: 'Mathematics', lesson: 'Borrowing from the tens', progress: 'My skills', explore: 'Daily Exploration',
@@ -92,6 +92,7 @@ async function loadFamily() {
   if (fam) {
     const { data: kids } = await sb.from('children').select('*').order('created_at');
     (kids || []).forEach(k => { S.kids[k.interface === 'explorer' ? 'aden' : 'chloe'] = k; });
+    loadBadges();
     const { data: tg } = await sb.from('skill_targets').select('skill_id,genius_target');
     S.targets = Object.fromEntries((tg || []).map(t => [t.skill_id, t.genius_target]));
   }
@@ -280,7 +281,18 @@ function startLesson() {
   drawL();
 }
 const levelFor = (sk, c, a) => baseLevel(sk, c, a, sk && S.targets[sk.id]);
-const lvlBadge = (l, big) => `<span class="lvlb${big ? ' big' : ''}" style="background:${l.color}">${l.icon} ${l.name}</span>`;
+const lvlBadge = (l, big) => S.badges[l.name]
+  ? `<span class="lvlpic${big ? ' big' : ''}" title="${l.name} level"><img src="${S.badges[l.name]}" alt="${l.name} level"><b style="color:${l.color}">${l.name}</b></span>`
+  : `<span class="lvlb${big ? ' big' : ''}" style="background:${l.color}">${l.icon} ${l.name}</span>`;
+async function loadBadges() {
+  try {
+    const { data: { session } } = await sb.auth.getSession(); if (!session) return;
+    await Promise.all(LEVELS.map(async l => {
+      const r = await fetch('/api/badge?level=' + l.name.toLowerCase(), { headers: { Authorization: 'Bearer ' + session.access_token } });
+      if (r.ok) S.badges[l.name] = URL.createObjectURL(await r.blob());
+    }));
+  } catch (e) { /* fall back to emoji badges */ }
+}
 const nextText = l => l.next ? `Next: ${l.next.icon} ${l.next.name} at ${l.next.correct} correct${l.next.accuracy ? ` with ${Math.round(l.next.accuracy * 100)}% right` : ''}` : 'Top level reached! Keep your Genius speed.';
 const bestRow = rows => rows.reduce((m, r) => (!m || r.correct > m.correct || (r.correct === m.correct && r.answered < m.answered)) ? r : m, null);
 const fmtDate = iso => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ' ' + new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
@@ -393,7 +405,7 @@ async function endRound() {
   loadBoard(sk.id, ins && ins.id);
   $('lfb').textContent = score > best ? `New personal best! (Before: ${best}) 🏆` : `Your best for this skill: ${best}. Keep going!`;
   $('lhb').style.display = 'block';
-  $('lhb').innerHTML = `${oldLv && nowLv.idx > oldLv.idx ? '<b>⬆️ Level up!</b> ' : ''}This round: ${lvlBadge(nowLv)}${topLv !== nowLv ? ` · Your level: ${lvlBadge(topLv)}` : ''}<br><small>${esc(nextText(topLv))}</small>`;
+  $('lhb').innerHTML = `<div class="lvlend">${oldLv && nowLv.idx > oldLv.idx ? '<div class="lvlup">⬆️ Level up!</div>' : ''}${lvlBadge(topLv, true)}<div><small>This round: ${nowLv.icon} ${nowLv.name}${topLv !== nowLv ? ` · Your level: ${topLv.icon} ${topLv.name}` : ''}</small><br><small>${esc(nextText(topLv))}</small></div></div>`;
   $('lagain').hidden = false;
   if (score > 0) await giveStar('aden', `${sk.name}: ${score} correct in 5 minutes`, score > best ? 'improvement' : 'effort');
 }
