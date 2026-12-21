@@ -366,3 +366,31 @@ export function check(q, input) {
   if (Number.isNaN(v)) return { ok: false, unreadable: true };
   return { ok: Math.abs(v - q.answer) < 1e-9 };
 }
+
+// ---------- Levels: Starter → Challenger → Master → Genius ----------
+// Each skill has a "genius" target: correct answers in a 5-minute round. Harder skills have lower targets.
+const TARGET_BY_CAT = { add: 40, sub: 40, mul: 45, div: 40, trick: 20, abacus: 35, place: 35, frac: 18, dec: 25, alg: 25, neg: 30, geo: 25, money: 15, word: 12 };
+const FACTS = new Set(['A.MA.1.10', 'A.MA.1.11', 'A.MA.1.12', 'A.MA.1.13', 'A.MA.1.14', 'A.MA.1.01', 'A.MA.1.20', 'A.MA.1.21', 'A.MA.1.02', 'A.MA.1.61', 'A.MA.1.60']);
+const SLOWER = new Set(['A.MA.3.12', 'A.MA.3.04', 'A.MA.4.04', 'A.MA.4.02', 'A.MA.3.20', 'A.MA.2.60', 'A.MA.2.61', 'A.MA.3.10']);
+export function targetFor(s) {
+  if (!s) return 30;
+  if (FACTS.has(s.id) || (s.cat === 'mul' && s.grade <= '3') || (s.cat === 'div' && s.grade === '3')) return 55;
+  if (SLOWER.has(s.id)) return 20;
+  return TARGET_BY_CAT[s.cat] || 30;
+}
+export const LEVELS = [
+  { name: 'Starter', icon: '🌱', color: '#80b918' },
+  { name: 'Challenger', icon: '🚀', color: '#3a86ff' },
+  { name: 'Master', icon: '🏅', color: '#ff9f1c' },
+  { name: 'Genius', icon: '🧠', color: '#9b5de5' }
+];
+// correct and answered come from one 5-minute round (use his best round).
+export function levelFor(s, correct, answered) {
+  const T = targetFor(s), acc = answered ? correct / answered : 0;
+  const need = [0, Math.ceil(T * 0.4), Math.ceil(T * 0.7), T];
+  const accNeed = [0, 0, 0.8, 0.9];
+  let idx = 0;
+  for (let i = 1; i < 4; i++) if (correct >= need[i] && acc >= accNeed[i]) idx = i;
+  const next = idx < 3 ? { ...LEVELS[idx + 1], correct: need[idx + 1], accuracy: accNeed[idx + 1] } : null;
+  return { ...LEVELS[idx], idx, next };
+}

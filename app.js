@@ -1,6 +1,6 @@
 import { ART } from './art.js';
 import { CART } from './cart.js';
-import { SKILLS, PLACEMENT, CATEGORIES, byId, check, courseOf } from './mathgen.js';
+import { SKILLS, PLACEMENT, CATEGORIES, byId, check, courseOf, levelFor, LEVELS } from './mathgen.js';
 
 const SUPABASE_URL = 'https://bwkmdrxypsizbmscdlta.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_1P7n0sB-Ak1B0jlApU7HjA_NMpdRhOX';
@@ -220,8 +220,9 @@ async function mathProgress() {
 function nextSkill(pm) { return SKILLS.find(s => (pm[s.id] || 1) < 4) || SKILLS.find(s => (pm[s.id] || 1) < 5) || SKILLS[SKILLS.length - 1]; }
 let mathCat = null;
 async function loadMath() {
-  const [pm, { data: sc }] = await Promise.all([mathProgress(), sb.from('session_scores').select('skill_id,correct').eq('child_id', S.kids.aden.id)]);
-  const best = {}; (sc || []).forEach(r => { best[r.skill_id] = Math.max(best[r.skill_id] || 0, r.correct); });
+  const [pm, { data: sc }] = await Promise.all([mathProgress(), sb.from('session_scores').select('skill_id,correct,answered').eq('child_id', S.kids.aden.id)]);
+  const rowsBy = {}; (sc || []).forEach(r => (rowsBy[r.skill_id] ||= []).push(r));
+  const best = {}, lvl = {}; Object.entries(rowsBy).forEach(([k, rs]) => { const b = bestRow(rs); best[k] = b.correct; lvl[k] = levelFor(byId[k], b.correct, b.answered); });
   const next = nextSkill(pm), placed = Object.keys(pm).length > 0;
   const head = `<button class="topic" data-placement="1" style="border-color:#ffd166"><span><b>${placed ? 'Retake the placement check' : 'Start with the placement check'}</b><br><small>About 10 minutes. Finds your starting level.</small></span><span class="stage" style="background:#ffd166;color:#14213d">Placement</span></button>
     <button class="topic" data-skill="${next.id}" style="border-color:#ff8a3d"><span><b>Next up: ${esc(next.name)}</b><br><small>${esc(CATEGORIES.find(c => c.id === next.cat).name)} · Grade ${next.grade}</small></span><span class="stage" style="background:#ff8a3d;color:#fff">Go</span></button>`;
@@ -236,7 +237,7 @@ async function loadMath() {
       <h2 style="margin:14px 0 6px;font-size:24px;display:flex;align-items:center;gap:10px"><span class="sym small" style="background:${c.color}">${esc(c.symbol)}</span>${esc(c.name)}</h2>` +
       courseOf(mathCat).map((s, i) => {
         const st = pm[s.id] || 1, isNext = s.id === next.id;
-        return `<button class="topic" data-skill="${s.id}" style="${isNext ? 'border-color:#ff8a3d' : ''}"><span style="display:flex;align-items:center"><span class="step-n">${i + 1}</span><span><b>${esc(s.name)}</b><span class="meth-s">${esc(s.trick.method)}</span><br><small>Grade ${s.grade}${best[s.id] ? ` · best ${best[s.id]} 🏆` : ''}${isNext ? ' · next up' : ''}</small></span></span><span class="stage" style="background:${st === 5 ? '#80ed99' : st >= 3 ? '#ffd166' : '#e8eef8'};color:#14213d">${STAGES[st]}</span></button>`;
+        return `<button class="topic" data-skill="${s.id}" style="${isNext ? 'border-color:#ff8a3d' : ''}"><span style="display:flex;align-items:center"><span class="step-n">${i + 1}</span><span><b>${esc(s.name)}</b><span class="meth-s">${esc(s.trick.method)}</span><br><small>Grade ${s.grade}${best[s.id] ? ` · best ${best[s.id]} 🏆` : ''}${isNext ? ' · next up' : ''}</small></span></span><span style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">${lvl[s.id] ? lvlBadge(lvl[s.id]) : ''}<span class="stage" style="background:${st === 5 ? '#80ed99' : st >= 3 ? '#ffd166' : '#e8eef8'};color:#14213d">${STAGES[st]}</span></span></button>`;
       }).join('');
   }
 }
@@ -276,15 +277,18 @@ function startLesson() {
   const cr = document.querySelector('#crumbs span'); if (cr) cr.textContent = names.lesson;
   drawL();
 }
+const lvlBadge = (l, big) => `<span class="lvlb${big ? ' big' : ''}" style="background:${l.color}">${l.icon} ${l.name}</span>`;
+const nextText = l => l.next ? `Next: ${l.next.icon} ${l.next.name} at ${l.next.correct} correct${l.next.accuracy ? ` with ${Math.round(l.next.accuracy * 100)}% right` : ''}` : 'Top level reached! Keep your Genius speed.';
+const bestRow = rows => rows.reduce((m, r) => (!m || r.correct > m.correct || (r.correct === m.correct && r.answered < m.answered)) ? r : m, null);
 const fmtDate = iso => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ' ' + new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 async function loadBoard(skillId, justId) {
   const box = $('lboard');
   const { data } = await sb.from('session_scores').select('id,correct,answered,created_at').eq('child_id', S.kids.aden.id).eq('skill_id', skillId).order('created_at', { ascending: false }).limit(100);
   const rows = data || [];
-  if (!rows.length) { box.hidden = false; box.innerHTML = '<h3>Scoreboard</h3><p class="tag">First round on this skill. Set the score to beat!</p>'; return; }
-  const best = rows.reduce((m, r) => r.correct > m.correct ? r : m, rows[0]);
+  if (!rows.length) { box.hidden = false; box.innerHTML = `<h3>Scoreboard</h3><div class="lvlrow">${lvlBadge(LEVELS[0], true)}<span class="tag">${esc(nextText(levelFor(byId[skillId], 0, 0)))}</span></div><p class="tag">First round on this skill. Set the score to beat!</p>`; return; }
+  const best = bestRow(rows), lv = levelFor(byId[skillId], best.correct, best.answered);
   box.hidden = false;
-  box.innerHTML = `<h3>Scoreboard</h3>
+  box.innerHTML = `<h3>Scoreboard</h3><div class="lvlrow">${lvlBadge(lv, true)}<span class="tag">${esc(nextText(lv))}</span></div>
     <div class="beat"><div><b>${best.correct}</b><small>Score to beat 🏆</small></div><div><b>${rows.length}</b><small>Rounds played</small></div><div><b>${rows[0].correct}</b><small>Last round</small></div></div>
     <table class="btable"><thead><tr><th>When</th><th>Correct</th><th>Answered</th></tr></thead><tbody>
     ${rows.slice(0, 5).map(r => `<tr class="${r.id === best.id ? 'best' : ''}${r.id === justId ? ' now' : ''}"><td>${esc(fmtDate(r.created_at))}${r.id === justId ? ' (now)' : ''}</td><td>${r.correct}${r.id === best.id ? ' 🏆' : ''}</td><td>${r.answered}</td></tr>`).join('')}
@@ -322,7 +326,7 @@ function drawL() {
   $('ltag').textContent = `${plc ? 'Placement · ' : ''}Grade ${skill.grade} · ${skill.name}`;
   $('lcount').textContent = plc ? `Question ${li + 1} of ${lq.length}` : `${score} correct`;
   $('lprob').textContent = q.text; $('lprob').classList.toggle('long', q.text.length > 18); $('lpic').innerHTML = q.svg || '';
-  $('lin').value = ''; $('lin').disabled = false; $('lcheck').disabled = false; $('lin').classList.remove('wrong', 'right'); $('lfb').className = 'lfb'; $('lmark').className = 'badge';
+  document.querySelector('#lpanel .ans').style.display = ''; $('lin').value = ''; $('lin').disabled = false; $('lcheck').disabled = false; $('lin').classList.remove('wrong', 'right'); $('lfb').className = 'lfb'; $('lmark').className = 'badge';
   $('lin').setAttribute('inputmode', q.fraction || q.time || skill.signed ? 'text' : /\./.test(q.text) ? 'decimal' : 'numeric');
   $('lin').placeholder = q.time ? '3:45' : q.fraction ? '7/6' : '';
   $('lfb').textContent = q.fraction ? 'Type your answer like 7/6.' : ''; $('lhb').style.display = 'none'; $('lhb').innerHTML = '';
@@ -374,15 +378,19 @@ function flash(ok) {
 async function endRound() {
   roundOver = true; clearInterval(tTick);
   const sk = lq[li].skill;
-  $('lin').disabled = true; $('lcheck').disabled = true; $('lskip').hidden = true; $('lhint').hidden = true; $('ltrickb').hidden = true; $('lhb').style.display = 'none'; $('lpic').innerHTML = '';
+  $('lin').disabled = true; $('lcheck').disabled = true; document.querySelector('#lpanel .ans').style.display = 'none'; $('lskip').hidden = true; $('lhint').hidden = true; $('ltrickb').hidden = true; $('lhb').style.display = 'none'; $('lpic').innerHTML = '';
   $('ltimer').textContent = "⏱ Time's up!"; $('ltimer').classList.remove('low');
   $('lprob').textContent = `${score} correct!`;
   const answered = lres.length;
-  const { data: prev } = await sb.from('session_scores').select('correct').eq('child_id', S.kids.aden.id).eq('skill_id', sk.id).order('correct', { ascending: false }).limit(1);
-  const best = prev && prev[0] ? prev[0].correct : 0;
+  const { data: prev } = await sb.from('session_scores').select('correct,answered').eq('child_id', S.kids.aden.id).eq('skill_id', sk.id);
+  const pb = bestRow(prev || []), best = pb ? pb.correct : 0;
+  const oldLv = pb ? levelFor(sk, pb.correct, pb.answered) : null, nowLv = levelFor(sk, score, answered);
+  const topLv = !oldLv || nowLv.idx > oldLv.idx ? nowLv : oldLv;
   const { data: ins } = await sb.from('session_scores').insert({ child_id: S.kids.aden.id, skill_id: sk.id, correct: score, answered, seconds: ROUND }).select('id').single();
   loadBoard(sk.id, ins && ins.id);
   $('lfb').textContent = score > best ? `New personal best! (Before: ${best}) 🏆` : `Your best for this skill: ${best}. Keep going!`;
+  $('lhb').style.display = 'block';
+  $('lhb').innerHTML = `${oldLv && nowLv.idx > oldLv.idx ? '<b>⬆️ Level up!</b> ' : ''}This round: ${lvlBadge(nowLv)}${topLv !== nowLv ? ` · Your level: ${lvlBadge(topLv)}` : ''}<br><small>${esc(nextText(topLv))}</small>`;
   $('lagain').hidden = false;
   if (score > 0) await giveStar('aden', `${sk.name}: ${score} correct in 5 minutes`, score > best ? 'improvement' : 'effort');
 }
@@ -596,8 +604,8 @@ async function loadScores() {
   const rows = data || [];
   if (!rows.length) { $('scoregrid').innerHTML = '<section class="kid"><h2>Aden</h2><p class="note">No rounds played yet.</p></section>'; return; }
   const by = {};
-  rows.forEach(r => { const k = r.skill_id; (by[k] ||= { name: r.skills?.name || k, grade: r.skills?.grade_level || '', n: 0, best: 0, last: null, first: null }); const b = by[k]; b.n++; b.best = Math.max(b.best, r.correct); if (!b.last) b.last = r.correct; b.first = r.correct; });
-  const summary = `<section class="kid" style="grid-column:1/-1"><h2>Aden · best by skill</h2><table><thead><tr><th>Skill</th><th>Grade</th><th>Rounds</th><th>Best</th><th>First → last</th></tr></thead><tbody>${Object.values(by).map(b => `<tr><td>${esc(b.name)}</td><td>${esc(b.grade)}</td><td>${b.n}</td><td>${b.best}</td><td>${b.first} → ${b.last}</td></tr>`).join('')}</tbody></table></section>`;
+  rows.forEach(r => { const k = r.skill_id; (by[k] ||= { id: k, name: r.skills?.name || k, grade: r.skills?.grade_level || '', n: 0, best: 0, bestAns: 0, last: null, first: null }); const b = by[k]; b.n++; if (r.correct > b.best || (r.correct === b.best && r.answered < b.bestAns)) { b.best = r.correct; b.bestAns = r.answered; } if (b.last === null) b.last = r.correct; b.first = r.correct; });
+  const summary = `<section class="kid" style="grid-column:1/-1"><h2>Aden · best by skill</h2><table><thead><tr><th>Skill</th><th>Grade</th><th>Level</th><th>Rounds</th><th>Best</th><th>First → last</th></tr></thead><tbody>${Object.values(by).map(b => { const l = levelFor(byId[b.id], b.best, b.bestAns); return `<tr><td>${esc(b.name)}</td><td>${esc(b.grade)}</td><td>${l.icon} ${l.name}</td><td>${b.n}</td><td>${b.best}</td><td>${b.first} → ${b.last}</td></tr>`; }).join('')}</tbody></table></section>`;
   const all = `<section class="kid" style="grid-column:1/-1"><h2>Every round</h2><table><thead><tr><th>When</th><th>Skill</th><th>Correct</th><th>Answered</th><th>Accuracy</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(fmtDate(r.created_at))}</td><td>${esc(r.skills?.name || r.skill_id)}</td><td>${r.correct}</td><td>${r.answered}</td><td>${r.answered ? Math.round(r.correct / r.answered * 100) : 0}%</td></tr>`).join('')}</tbody></table></section>`;
   $('scoregrid').innerHTML = summary + all;
 }
