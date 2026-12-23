@@ -51,11 +51,33 @@ const say = (t, lang) => {
     speechSynthesis.speak(u);
   } catch (e) { /* speech not available */ }
 };
+/* ---------- sound effects (made by the browser, no files) ---------- */
+const SFX_KEY = 'dsSfx';
+let actx = null;
+const sfxOn = () => store.get(SFX_KEY) !== 'off';
+function tone(freq, start, dur, type = 'sine', vol = 0.18, slideTo = null) {
+  const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + start;
+  o.type = type; o.frequency.setValueAtTime(freq, t); if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(actx.destination); o.start(t); o.stop(t + dur + 0.05);
+}
+function sfx(kind) {
+  if (!sfxOn()) return;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume();
+    if (kind === 'yes') { tone(1046.5, 0, 0.16, 'triangle'); tone(1318.5, 0.09, 0.18, 'triangle'); tone(1568, 0.18, 0.32, 'triangle', 0.16); }   // bright "ding-ding-ding"
+    else if (kind === 'no') { tone(330, 0, 0.18, 'sine', 0.16, 262); tone(247, 0.17, 0.26, 'sine', 0.14, 196); }   // soft, gentle "boop-boop"
+    else if (kind === 'level') { [523.3, 659.3, 784, 1046.5].forEach((f, i) => tone(f, i * 0.12, 0.22, 'triangle', 0.16)); tone(1318.5, 0.5, 0.6, 'triangle', 0.14); }   // little fanfare
+    else if (kind === 'end') { tone(784, 0, 0.2, 'triangle'); tone(659.3, 0.18, 0.2, 'triangle'); tone(784, 0.36, 0.4, 'triangle'); }
+  } catch (e) { /* audio not available */ }
+}
+
 function fillVoices() {
   const sel = document.getElementById('voicesel'); if (!sel) return;
   if (!voiceList.length) loadVoices();
   const cur = pickVoice();
   sel.innerHTML = voiceList.length ? voiceList.map(v => `<option value="${esc(v.name)}"${cur && v.name === cur.name ? ' selected' : ''}>${esc(v.name)}${isSmooth(v) ? ' ★ smooth' : ''}</option>`).join('') : '<option>No voices found yet</option>';
+  document.getElementById('sfxon').checked = sfxOn();
   document.getElementById('voicerate').value = parseFloat(store.get(RATE_KEY)) || 0.92;
   const smooth = voiceList.some(isSmooth), ios = /iPad|iPhone|Macintosh/.test(navigator.userAgent) && 'ontouchend' in document;
   document.getElementById('voicetip').textContent = smooth ? 'Voices marked ★ smooth sound the most natural.'
@@ -425,6 +447,7 @@ async function checkL() {
   }
 }
 function flash(ok) {
+  sfx(ok ? 'yes' : 'no');
   const m = $('lmark'), inp = $('lin');
   m.className = 'badge'; void m.offsetWidth; m.textContent = ok ? '✓' : '✗'; m.classList.add(ok ? 'yes' : 'no'); m.setAttribute('aria-label', ok ? 'Correct' : 'Wrong');
   inp.classList.remove('wrong', 'right'); void inp.offsetWidth; inp.classList.add(ok ? 'right' : 'wrong');
@@ -446,6 +469,7 @@ async function endRound() {
   loadBoard(sk.id, ins && ins.id);
   $('lfb').textContent = score > best ? `New personal best! (Before: ${best}) 🏆` : `Your best for this skill: ${best}. Keep going!`;
   $('lhb').style.display = 'block';
+  sfx(oldLv && nowLv.idx > oldLv.idx ? 'level' : 'end');
   $('lhb').innerHTML = `<div class="lvlend">${oldLv && nowLv.idx > oldLv.idx ? '<div class="lvlup">⬆️ Level up!</div>' : ''}${lvlBadge(topLv, true)}<div><small>This round: ${nowLv.icon} ${nowLv.name}${topLv !== nowLv ? ` · Your level: ${topLv.icon} ${topLv.name}` : ''}</small><br><small>${esc(nextText(topLv))}</small></div></div>`;
   $('lagain').hidden = false;
   if (score > 0) await giveStar('aden', `${sk.name}: ${score} correct in 5 minutes`, score > best ? 'improvement' : 'effort');
@@ -635,10 +659,10 @@ $('cgopts').addEventListener('click', e => {
   const b = e.target.closest('.opt'); if (!b || cgLock || cgOver) return;
   const q = cgQ, ok = b.dataset.v === q.answer;
   if (cgTries === 0) recordAttempt('chloe', cgG.id, null, { say: q.say }, b.dataset.v, ok, 0, ok ? null : 'chose-' + b.dataset.v);
-  cgTries++; cgMark(ok, b);
+  cgTries++; cgMark(ok, b); sfx(ok ? 'yes' : 'no');
   if (ok) {
     cgLock = true; b.classList.add('yes'); cgAnswered++; if (cgTries === 1) cgScore++;
-    $('cgfb').textContent = cgTries === 1 ? 'Yay! ⭐' : 'You got it! 💛'; say(q.yes); cgTickFn();
+    $('cgfb').textContent = cgTries === 1 ? 'Yay! ⭐' : 'You got it! 💛'; setTimeout(() => !cgOver && say(q.yes), 350); cgTickFn();
     setTimeout(() => { if (!cgOver) drawCQ(); }, 1500);
   } else {
     b.classList.add('wrongpick'); b.classList.remove('no'); void b.offsetWidth; b.classList.add('no');
@@ -658,6 +682,7 @@ async function endCGame() {
   loadCBoard(ins && ins.id);
   $('cglevel').innerHTML = `<div class="lvlend">${up ? '<div class="lvlup">⬆️ Level up!</div>' : ''}${S.cbadges[topLv.name] ? emojiBadge(topLv, true) : `<span class="lvlb huge" style="background:${topLv.color}">${topLv.icon} ${topLv.name}</span>`}<small>${esc(nextText(topLv))}</small></div>`;
   $('cgbest').textContent = cgScore > best ? (prev.length ? `New best! Before it was ${best} 🏆` : 'Your first score! 🏆') : `Your best is ${best}. Keep going!`;
+  sfx(up ? 'level' : 'end');
   say(`Time's up! You got ${cgScore} right! ${up ? `Level up! You are ${topLv.name}!` : `You are ${topLv.name}!`} ${cgScore > best && prev.length ? 'New best score!' : ''}`);
   if (cgScore > 0) giveStar('chloe', `${cgG.name}: ${cgScore} right in 5 minutes`, cgScore > best ? 'improvement' : 'effort');
 }
@@ -783,6 +808,8 @@ async function saveTarget(id, v) {
 $('tgtbox').addEventListener('change', e => { const id = e.target.dataset.tgt; if (id) saveTarget(id, Number(e.target.value)); });
 $('voicesel').onchange = e => { store.set(VOICE_KEY, e.target.value); say("Hi Chloe! Let's do math together. 3 plus 2 is 5!"); };
 $('voicerate').oninput = e => store.set(RATE_KEY, e.target.value);
+$('sfxon').onchange = e => { store.set(SFX_KEY, e.target.checked ? 'on' : 'off'); if (e.target.checked) sfx('yes'); };
+$('sfxtry').onclick = () => { sfx('yes'); setTimeout(() => sfx('no'), 800); };
 $('voicetry').onclick = () => say("Hi Chloe! Let's do math together. 3 plus 2 is 5!");
 $('tgtbox').addEventListener('click', e => { const id = e.target.dataset.reset; if (id) saveTarget(id, tgtDefault(id)); });
 async function loadSettings() {
