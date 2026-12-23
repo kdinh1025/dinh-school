@@ -18,15 +18,50 @@ async function sha(text) {
   return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
+/* ---------- voice: pick the smoothest voice this device has ---------- */
+const VOICE_KEY = 'dsVoice', RATE_KEY = 'dsVoiceRate';
+const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
+let voiceList = [];
+function voiceScore(v) {
+  const n = v.name.toLowerCase(); let sc = 0;
+  if (!/^en/i.test(v.lang)) return -100;
+  if (/natural|neural|online/.test(n)) sc += 60;        // Microsoft Edge "Natural" voices (Aria, Jenny, Ana...)
+  if (/premium/.test(n)) sc += 55; if (/enhanced/.test(n)) sc += 45;  // Apple downloaded voices
+  if (/google/.test(n)) sc += 35;                        // Chrome's Google voices
+  if (/\b(ava|zoe|samantha|allison|susan|nicky|evan|joelle|aria|jenny|ana|emma|michelle|sonia|libby)\b/.test(n)) sc += 20;
+  if (/en[-_]us/i.test(v.lang)) sc += 8;
+  if (/compact|espeak|albert|bad news|bells|boing|bubbles|cellos|jester|organ|trinoids|whisper|zarvox|wobble|superstar|grandma|grandpa|junior|ralph|fred|kathy/.test(n)) sc -= 80;
+  return sc;
+}
+function loadVoices() { try { voiceList = (speechSynthesis.getVoices() || []).filter(v => /^en/i.test(v.lang)).sort((a, b) => voiceScore(b) - voiceScore(a)); } catch (e) { voiceList = []; } }
+if (window.speechSynthesis) { loadVoices(); speechSynthesis.onvoiceschanged = () => { loadVoices(); if (document.getElementById('voicesel')) fillVoices(); }; }
+const pickVoice = () => { const want = store.get(VOICE_KEY); return voiceList.find(v => v.name === want) || voiceList[0] || null; };
+const isSmooth = v => v && voiceScore(v) >= 35;
 const say = (t, lang) => {
   try {
     if (!t || !window.speechSynthesis) return;
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(t);
-    u.rate = lang ? 0.85 : 0.9; u.pitch = lang ? 1 : 1.15; if (lang) u.lang = lang;
+    if (lang) { u.lang = lang; u.rate = 0.85; }
+    else {
+      const v = pickVoice(); if (v) { u.voice = v; u.lang = v.lang; }
+      u.rate = parseFloat(store.get(RATE_KEY)) || 0.92;
+      u.pitch = isSmooth(v) ? 1.05 : 1.15;  // natural voices sound best near their own pitch
+    }
     speechSynthesis.speak(u);
   } catch (e) { /* speech not available */ }
 };
+function fillVoices() {
+  const sel = document.getElementById('voicesel'); if (!sel) return;
+  if (!voiceList.length) loadVoices();
+  const cur = pickVoice();
+  sel.innerHTML = voiceList.length ? voiceList.map(v => `<option value="${esc(v.name)}"${cur && v.name === cur.name ? ' selected' : ''}>${esc(v.name)}${isSmooth(v) ? ' ★ smooth' : ''}</option>`).join('') : '<option>No voices found yet</option>';
+  document.getElementById('voicerate').value = parseFloat(store.get(RATE_KEY)) || 0.92;
+  const smooth = voiceList.some(isSmooth), ios = /iPad|iPhone|Macintosh/.test(navigator.userAgent) && 'ontouchend' in document;
+  document.getElementById('voicetip').textContent = smooth ? 'Voices marked ★ smooth sound the most natural.'
+    : ios ? 'For a smoother voice on iPad: Settings → Accessibility → Spoken Content → Voices → English → download an "Enhanced" or "Premium" voice (Ava or Zoe sound great), then come back here.'
+    : 'For a smoother voice, open the school in Microsoft Edge (it has "Natural" voices) or Chrome (Google voices).';
+}
 
 /* ---------- state ---------- */
 const S = { session: null, family: null, kids: {}, parentOK: false, kidOK: {}, pendingView: 'aden', targets: {}, badges: {}, cbadges: {} };
@@ -746,9 +781,12 @@ async function saveTarget(id, v) {
   $('tgtmsg').textContent = `Saved: ${sk.name} → Genius at ${v}, Master at ${Math.ceil(v * 0.7)}, Challenger at ${Math.ceil(v * 0.4)}.`;
 }
 $('tgtbox').addEventListener('change', e => { const id = e.target.dataset.tgt; if (id) saveTarget(id, Number(e.target.value)); });
+$('voicesel').onchange = e => { store.set(VOICE_KEY, e.target.value); say("Hi Chloe! Let's do math together. 3 plus 2 is 5!"); };
+$('voicerate').oninput = e => store.set(RATE_KEY, e.target.value);
+$('voicetry').onclick = () => say("Hi Chloe! Let's do math together. 3 plus 2 is 5!");
 $('tgtbox').addEventListener('click', e => { const id = e.target.dataset.reset; if (id) saveTarget(id, tgtDefault(id)); });
 async function loadSettings() {
-  renderTargets(); $('tgtmsg').textContent = '';
+  renderTargets(); fillVoices(); $('tgtmsg').textContent = '';
   $('capin').value = Number(S.family.monthly_ai_cap_usd);
   $('acctmail').textContent = 'Signed in as ' + (S.session.user.email || '');
   $('kidset').innerHTML = '<h2>AI tutor</h2>' + ['aden', 'chloe'].filter(k => S.kids[k]).map(k => `<label style="display:flex;gap:10px;align-items:center;margin:10px 0"><input type="checkbox" data-ai="${k}" ${S.kids[k].ai_enabled ? 'checked' : ''} style="width:22px;height:22px"> ${esc(S.kids[k].first_name)}'s tutor is on</label>`).join('');
