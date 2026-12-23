@@ -55,21 +55,66 @@ const say = (t, lang) => {
 const SFX_KEY = 'dsSfx';
 let actx = null;
 const sfxOn = () => store.get(SFX_KEY) !== 'off';
+let sfxOut = null;
+function audioReady() {
+  actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume();
+  if (!sfxOut) {  // a gentle limiter so big celebrations never get harsh or too loud
+    const comp = actx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 6;
+    const echo = actx.createDelay(); echo.delayTime.value = 0.13; const fb = actx.createGain(); fb.gain.value = 0.22; const wet = actx.createGain(); wet.gain.value = 0.25;
+    sfxOut = actx.createGain(); sfxOut.connect(comp); sfxOut.connect(echo); echo.connect(fb).connect(echo); echo.connect(wet).connect(comp); comp.connect(actx.destination);
+  }
+}
 function tone(freq, start, dur, type = 'sine', vol = 0.18, slideTo = null) {
   const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + start;
   o.type = type; o.frequency.setValueAtTime(freq, t); if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g).connect(actx.destination); o.start(t); o.stop(t + dur + 0.05);
+  o.connect(g).connect(sfxOut); o.start(t); o.stop(t + dur + 0.05);
 }
+// brass-like note: two slightly detuned saws through a soft filter
+function horn(freq, start, dur, vol = 0.09) {
+  const t = actx.currentTime + start, f = actx.createBiquadFilter(), g = actx.createGain();
+  f.type = 'lowpass'; f.frequency.setValueAtTime(900, t); f.frequency.linearRampToValueAtTime(2600, t + 0.08);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.04); g.gain.setValueAtTime(vol, t + dur * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  [0, 6].forEach(cents => { const o = actx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = freq; o.detune.value = cents; o.connect(f); o.start(t); o.stop(t + dur + 0.05); });
+  f.connect(g).connect(sfxOut);
+}
+function drumroll(start, dur, vol = 0.12) {
+  const len = Math.floor(actx.sampleRate * dur), buf = actx.createBuffer(1, len, actx.sampleRate), d = buf.getChannelData(0);
+  for (let k = 0; k < len; k++) { const ph = (k / actx.sampleRate) * 28 % 1; d[k] = (Math.random() * 2 - 1) * Math.exp(-ph * 9) * (0.35 + 0.65 * k / len); }
+  const src = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain(), t = actx.currentTime + start;
+  f.type = 'bandpass'; f.frequency.value = 1400; f.Q.value = 0.7; g.gain.value = vol;
+  src.buffer = buf; src.connect(f).connect(g).connect(sfxOut); src.start(t);
+}
+const sparkle = (start, n, vol = 0.07) => { for (let k = 0; k < n; k++) tone(1800 + Math.random() * 2200, start + k * 0.07 + Math.random() * 0.04, 0.25, 'sine', vol); };
+// Returns how long the sound lasts (seconds), so speech can wait for it.
 function sfx(kind) {
-  if (!sfxOn()) return;
+  if (!sfxOn()) return 0;
   try {
-    actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume();
-    if (kind === 'yes') { tone(1046.5, 0, 0.16, 'triangle'); tone(1318.5, 0.09, 0.18, 'triangle'); tone(1568, 0.18, 0.32, 'triangle', 0.16); }   // bright "ding-ding-ding"
-    else if (kind === 'no') { tone(330, 0, 0.18, 'sine', 0.16, 262); tone(247, 0.17, 0.26, 'sine', 0.14, 196); }   // soft, gentle "boop-boop"
-    else if (kind === 'level') { [523.3, 659.3, 784, 1046.5].forEach((f, i) => tone(f, i * 0.12, 0.22, 'triangle', 0.16)); tone(1318.5, 0.5, 0.6, 'triangle', 0.14); }   // little fanfare
-    else if (kind === 'end') { tone(784, 0, 0.2, 'triangle'); tone(659.3, 0.18, 0.2, 'triangle'); tone(784, 0.36, 0.4, 'triangle'); }
+    audioReady();
+    if (kind === 'yes') { tone(1046.5, 0, 0.16, 'triangle'); tone(1318.5, 0.09, 0.18, 'triangle'); tone(1568, 0.18, 0.32, 'triangle', 0.16); return 0.4; }
+    if (kind === 'no') { tone(330, 0, 0.18, 'sine', 0.16, 262); tone(247, 0.17, 0.26, 'sine', 0.14, 196); return 0.4; }
+    if (kind === 'lvl0') {   // Starter: simple "ta-da"
+      tone(784, 0, 0.18, 'triangle', 0.18); tone(1046.5, 0.18, 0.5, 'triangle', 0.18); return 0.8;
+    }
+    if (kind === 'lvl1') {   // Challenger: rising sparkle
+      [523.3, 659.3, 784, 1046.5].forEach((f, k) => tone(f, k * 0.1, 0.25, 'triangle', 0.16));
+      tone(1318.5, 0.42, 0.55, 'triangle', 0.15); sparkle(0.45, 5); return 1.2;
+    }
+    if (kind === 'lvl2') {   // Master: trumpet fanfare
+      horn(523.3, 0, 0.14); horn(523.3, 0.16, 0.14); horn(523.3, 0.32, 0.14); horn(698.5, 0.5, 0.45);
+      horn(659.3, 0.98, 0.2); horn(784, 1.2, 0.9); horn(523.3, 1.2, 0.9, 0.06); horn(659.3, 1.2, 0.9, 0.05);
+      sparkle(1.25, 8); return 2.3;
+    }
+    if (kind === 'lvl3') {   // Genius: drumroll, big rising fanfare, full chord, shimmering sparkles
+      drumroll(0, 1.1);
+      [392, 523.3, 659.3, 784].forEach((f, k) => horn(f, 1.1 + k * 0.12, 0.2, 0.08));
+      [523.3, 659.3, 784, 1046.5].forEach(f => horn(f, 1.62, 1.6, 0.06));
+      tone(261.6, 1.62, 1.7, 'triangle', 0.18); tone(2093, 1.62, 1.2, 'sine', 0.05);
+      sparkle(1.7, 18, 0.06); tone(1568, 2.6, 0.6, 'triangle', 0.1); tone(2093, 2.75, 0.8, 'triangle', 0.08);
+      return 3.4;
+    }
   } catch (e) { /* audio not available */ }
+  return 0;
 }
 
 function fillVoices() {
@@ -469,7 +514,7 @@ async function endRound() {
   loadBoard(sk.id, ins && ins.id);
   $('lfb').textContent = score > best ? `New personal best! (Before: ${best}) 🏆` : `Your best for this skill: ${best}. Keep going!`;
   $('lhb').style.display = 'block';
-  sfx(oldLv && nowLv.idx > oldLv.idx ? 'level' : 'end');
+  sfx('lvl' + topLv.idx);
   $('lhb').innerHTML = `<div class="lvlend">${oldLv && nowLv.idx > oldLv.idx ? '<div class="lvlup">⬆️ Level up!</div>' : ''}${lvlBadge(topLv, true)}<div><small>This round: ${nowLv.icon} ${nowLv.name}${topLv !== nowLv ? ` · Your level: ${topLv.icon} ${topLv.name}` : ''}</small><br><small>${esc(nextText(topLv))}</small></div></div>`;
   $('lagain').hidden = false;
   if (score > 0) await giveStar('aden', `${sk.name}: ${score} correct in 5 minutes`, score > best ? 'improvement' : 'effort');
@@ -682,8 +727,8 @@ async function endCGame() {
   loadCBoard(ins && ins.id);
   $('cglevel').innerHTML = `<div class="lvlend">${up ? '<div class="lvlup">⬆️ Level up!</div>' : ''}${S.cbadges[topLv.name] ? emojiBadge(topLv, true) : `<span class="lvlb huge" style="background:${topLv.color}">${topLv.icon} ${topLv.name}</span>`}<small>${esc(nextText(topLv))}</small></div>`;
   $('cgbest').textContent = cgScore > best ? (prev.length ? `New best! Before it was ${best} 🏆` : 'Your first score! 🏆') : `Your best is ${best}. Keep going!`;
-  sfx(up ? 'level' : 'end');
-  say(`Time's up! You got ${cgScore} right! ${up ? `Level up! You are ${topLv.name}!` : `You are ${topLv.name}!`} ${cgScore > best && prev.length ? 'New best score!' : ''}`);
+  const wait = sfx('lvl' + topLv.idx);
+  setTimeout(() => say(`Time's up! You got ${cgScore} right! ${up ? `Level up! You are ${topLv.name}!` : `You are ${topLv.name}!`} ${cgScore > best && prev.length ? 'New best score!' : ''}`), wait * 1000 + 200);
   if (cgScore > 0) giveStar('chloe', `${cgG.name}: ${cgScore} right in 5 minutes`, cgScore > best ? 'improvement' : 'effort');
 }
 $('cgplay').onclick = () => $('cggo').click();
@@ -810,6 +855,7 @@ $('voicesel').onchange = e => { store.set(VOICE_KEY, e.target.value); say("Hi Ch
 $('voicerate').oninput = e => store.set(RATE_KEY, e.target.value);
 $('sfxon').onchange = e => { store.set(SFX_KEY, e.target.checked ? 'on' : 'off'); if (e.target.checked) sfx('yes'); };
 $('sfxtry').onclick = () => { sfx('yes'); setTimeout(() => sfx('no'), 800); };
+document.querySelectorAll('[data-lvlsfx]').forEach(b => b.onclick = () => sfx('lvl' + b.dataset.lvlsfx));
 $('voicetry').onclick = () => say("Hi Chloe! Let's do math together. 3 plus 2 is 5!");
 $('tgtbox').addEventListener('click', e => { const id = e.target.dataset.reset; if (id) saveTarget(id, tgtDefault(id)); });
 async function loadSettings() {
