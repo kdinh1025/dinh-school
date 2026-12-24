@@ -140,6 +140,30 @@ function applause(start, dur, vol = 0.1) {
   const src = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain(); f.type = 'bandpass'; f.frequency.value = 1800; f.Q.value = 0.5; g.gain.value = vol * 2;
   src.buffer = buf; src.connect(f).connect(g).connect(sfxOut); src.start(actx.currentTime + start);
 }
+// choir "aah": soft voices that swell in, with a little vibrato
+function choir(freqs, start, dur, vol = 0.05) {
+  const t = actx.currentTime + start, f1 = actx.createBiquadFilter(), f2 = actx.createBiquadFilter(), g = actx.createGain();
+  f1.type = 'bandpass'; f1.frequency.value = 750; f1.Q.value = 2.5; f2.type = 'bandpass'; f2.frequency.value = 1150; f2.Q.value = 3;
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol * 4, t + 0.35); g.gain.setValueAtTime(vol * 4, t + dur * 0.75); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  const lfo = actx.createOscillator(), lg = actx.createGain(); lfo.frequency.value = 5.2; lg.gain.value = 7; lfo.connect(lg); lfo.start(t); lfo.stop(t + dur + 0.1);
+  freqs.forEach(fr => [-9, 9].forEach(c => { const o = actx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = fr; o.detune.value = c; lg.connect(o.detune); o.connect(f1); o.connect(f2); o.start(t); o.stop(t + dur + 0.1); }));
+  f1.connect(g); f2.connect(g); g.connect(sfxOut);
+}
+// rising whoosh of air
+function whoosh(start, dur, vol = 0.12) {
+  const len = Math.floor(actx.sampleRate * dur), buf = actx.createBuffer(1, len, actx.sampleRate), d = buf.getChannelData(0);
+  for (let k = 0; k < len; k++) d[k] = (Math.random() * 2 - 1) * (k / len) ** 1.5;
+  const src = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain(), t = actx.currentTime + start;
+  f.type = 'bandpass'; f.Q.value = 1.5; f.frequency.setValueAtTime(300, t); f.frequency.exponentialRampToValueAtTime(5000, t + dur); g.gain.value = vol * 2;
+  src.buffer = buf; src.connect(f).connect(g).connect(sfxOut); src.start(t);
+}
+// a cheering whistle from the crowd
+function whistle(start, vol = 0.07) {
+  const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + start;
+  o.type = 'sine'; o.frequency.setValueAtTime(1400, t); o.frequency.exponentialRampToValueAtTime(2600, t + 0.18); o.frequency.setValueAtTime(2600, t + 0.3); o.frequency.exponentialRampToValueAtTime(1900, t + 0.55);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.04); g.gain.setValueAtTime(vol, t + 0.45); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
+  o.connect(g).connect(sfxOut); o.start(t); o.stop(t + 0.65);
+}
 // cymbal crash: bright noise that rings out
 function crash(start, dur, vol = 0.18) {
   const len = Math.floor(actx.sampleRate * dur), buf = actx.createBuffer(1, len, actx.sampleRate), d = buf.getChannelData(0);
@@ -200,21 +224,34 @@ function sfx(kind) {
       horn(1174.7, 1.7, 1.6, 0.095); [587.3, 740, 880].forEach(f => horn(f, 1.7, 1.6, 0.04)); tone(293.7, 1.7, 1.6, 'triangle', 0.14);
       sparkle(1.8, 12, 0.06); return 3.8;
     }
-    if (kind === 'lvl3') {   // Genius (about 8 s): GRAND FINALE: drumroll, crash + boom, climbing fanfare, key change, fireworks, applause
-      drumroll(0, 1.4, 0.18);
-      crash(1.4, 2.2, 0.2); boom(1.4, 0.5);
-      [[523.3, 0], [659.3, 0.14], [784, 0.28], [1046.5, 0.42]].forEach(([f, t]) => horn(f, 1.4 + t, 0.18, 0.09));
-      [261.6, 523.3, 659.3, 784, 1046.5].forEach(f => horn(f, 1.98, 0.9, 0.05));
-      tone(130.8, 1.98, 0.9, 'triangle', 0.16);
-      [[587.3, 0], [740, 0.12], [880, 0.24]].forEach(([f, t]) => horn(f, 2.95 + t, 0.16, 0.095));
-      boom(3.32, 0.45); crash(3.32, 2.6, 0.17);
-      [293.7, 587.3, 740, 880, 1174.7].forEach(f => horn(f, 3.32, 1.9, 0.055));
-      tone(146.8, 3.32, 2.0, 'triangle', 0.18); tone(2349.3, 3.4, 1.6, 'sine', 0.05);
-      firework(3.6, 0.08); firework(4.05, 0.07); firework(4.45, 0.08); firework(4.8, 0.06);
-      sparkle(3.5, 24, 0.055);
-      applause(4.6, 3.2, 0.24);
-      bell(1760, 5.4, 1.6, 0.11); bell(2349.3, 5.6, 1.8, 0.1);   // final twinkle bells
-      return 8.0;
+    if (kind === 'lvl3') {   // Genius (about 11 s): GRAND FINALE
+      const now = actx.currentTime; sfxOut.gain.setValueAtTime(0.7, now); sfxOut.gain.setValueAtTime(1, now + 11.4);   // big but never crackly
+      // 1) suspense: long drumroll that builds, with a rising whoosh
+      drumroll(0, 1.9, 0.2); whoosh(0.6, 1.3, 0.12);
+      // 2) BIG ARRIVAL in C: crash + boom, climbing trumpets, choir
+      const C1 = 1.9; crash(C1, 2.2, 0.2); boom(C1, 0.55);
+      [[523.3, 0], [659.3, 0.13], [784, 0.26], [1046.5, 0.39]].forEach(([f, t]) => horn(f, C1 + t, 0.17, 0.09));
+      [261.6, 523.3, 659.3, 784, 1046.5].forEach(f => horn(f, C1 + 0.55, 0.85, 0.05)); choir([261.6, 392, 523.3, 659.3], C1 + 0.5, 1.1, 0.05);
+      tone(130.8, C1 + 0.55, 0.9, 'triangle', 0.16);
+      // 3) up a step to D: bigger
+      const D1 = 3.8; [[587.3, -0.36], [740, -0.24], [880, -0.12]].forEach(([f, t]) => horn(f, D1 + t, 0.13, 0.095)); snare(D1 - 0.36, 0.18); snare(D1 - 0.24, 0.2); snare(D1 - 0.12, 0.22);
+      boom(D1, 0.5); crash(D1, 2.0, 0.18);
+      [293.7, 587.3, 740, 880, 1174.7].forEach(f => horn(f, D1, 1.0, 0.055)); choir([293.7, 440, 587.3, 740], D1, 1.2, 0.055); tone(146.8, D1, 1.1, 'triangle', 0.17);
+      firework(D1 + 0.3, 0.07);
+      // 4) up again to E: the biggest, highest moment
+      const E1 = 5.4; [[659.3, -0.36], [830.6, -0.24], [988, -0.12]].forEach(([f, t]) => horn(f, E1 + t, 0.13, 0.1)); snare(E1 - 0.36, 0.2); snare(E1 - 0.24, 0.22); snare(E1 - 0.12, 0.25);
+      boom(E1, 0.6); crash(E1, 3.0, 0.2);
+      [164.8, 329.6, 659.3, 830.6, 988, 1318.5].forEach(f => horn(f, E1, 1.9, 0.05)); choir([329.6, 493.9, 659.3, 830.6, 988], E1, 2.6, 0.06);
+      tone(82.4, E1, 2.2, 'triangle', 0.2); tone(2637, E1 + 0.1, 1.6, 'sine', 0.05);
+      // 5) fireworks show + cheering crowd with whistles
+      [5.7, 6.05, 6.35, 6.7, 7.0, 7.4, 7.75].forEach((t, k) => firework(t, k % 2 ? 0.065 : 0.08));
+      sparkle(5.6, 30, 0.055);
+      applause(6.2, 4.4, 0.28); whistle(6.6, 0.07); whistle(7.3, 0.06); whistle(8.1, 0.07);
+      // 6) final "ta-DA!" hit and twinkling bells
+      const F = 8.6; horn(988, F - 0.18, 0.14, 0.1); snare(F - 0.18, 0.25);
+      boom(F, 0.6); crash(F, 2.0, 0.2); [329.6, 659.3, 830.6, 988, 1318.5].forEach(f => horn(f, F, 1.3, 0.06)); tone(82.4, F, 1.4, 'triangle', 0.2);
+      bell(1318.5, F + 0.6, 1.8, 0.11); bell(1975.5, F + 0.8, 1.9, 0.1); bell(2637, F + 1.0, 2.0, 0.09);
+      return 11.2;
     }
   } catch (e) { /* audio not available */ }
   return 0;
