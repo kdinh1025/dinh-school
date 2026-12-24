@@ -749,7 +749,7 @@ async function loadProgress() {
 }
 
 /* ---------- Chloe ---------- */
-const cd = [['Letters', '#ff8fab', 'cact'], ['Numbers', '#7cc6ff', 'cmath'], ['Shapes & Colors', '#ffc94d'], ['Words & Feelings', '#c9a7ff'], ['World & Animals', '#6fd6a0'], ['Stories & Songs', '#ff9f80'], ['Tiếng Việt', '#ff6b6b', 'viet']];
+const cd = [['Letters', '#ff8fab', 'cact'], ['Numbers', '#7cc6ff', 'cmath'], ['Shapes & Colors', '#ffc94d'], ['Words & Feelings', '#c9a7ff'], ['World & Animals', '#6fd6a0'], ['Stories & Songs', '#ff9f80']];
 $('cdoors').innerHTML = cd.map(d => `<button class="cdoor" style="background:${d[1]}" data-say="${d[0]}" ${d[2] ? `data-go="${d[2]}"` : `data-soon="${d[0]}"`}><svg class="cart" viewBox="0 0 100 100" aria-hidden="true" font-family="Fredoka,sans-serif">${CART[d[0] === 'Tiếng Việt' ? 'Languages' : d[0]]}</svg>${d[0]}</button>`).join('');
 
 const LETTERS = 'ABCDEFGHIJKLMNOPRSTW'.split('');
