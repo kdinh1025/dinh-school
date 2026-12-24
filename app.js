@@ -142,6 +142,12 @@ let entryHover = null;
 $('entry').addEventListener('mouseover', e => { const h = e.target.closest('.hot'); const key = h ? h.dataset.go : null; if (key && key !== entryHover) sfx('hover'); entryHover = key; });
 $('entry').addEventListener('mouseleave', () => { entryHover = null; });
 $('entry').addEventListener('click', e => { if (e.target.closest('.hot')) sfx('open'); }, true);
+document.querySelectorAll('.sbox').forEach(box => {
+  let hv = null;
+  box.addEventListener('mouseover', e => { const h = e.target.closest('.ahot,.cat,.topic'); if (h && h !== hv) sfx('hover'); hv = h; });
+  box.addEventListener('mouseleave', () => { hv = null; });
+  box.addEventListener('click', e => { if (e.target.closest('.ahot,.cat,.topic')) sfx('open'); }, true);
+});
 let aHover = null;
 $('abox').addEventListener('mouseover', e => { const h = e.target.closest('.ahot,.tpi'); if (h && h !== aHover) sfx('hover'); aHover = h; });
 $('abox').addEventListener('mouseleave', () => { aHover = null; });
@@ -435,6 +441,16 @@ async function loadToday(plan = []) {
 $('amissions').addEventListener('click', e => { const b = e.target.closest('[data-skill]'); if (b) { S.lessonMode = 'lesson'; S.lessonSkill = b.dataset.skill; go('lesson'); } });
 $('tbody').addEventListener('click', e => { const b = e.target.closest('[data-skill]'); if (b) { S.lessonMode = 'lesson'; S.lessonSkill = b.dataset.skill; go('lesson'); } });
 
+/* ---------- subject template wiring ---------- */
+function stageMoved(view) {
+  if (view === 'math') { $('mboard').appendChild($('mtopics')); setMathTitle(); }
+}
+function setMathTitle() {
+  const t = mathCat ? CATEGORIES.find(c => c.id === mathCat)?.name || 'Mathematics' : 'Mathematics', el = $('mtitle');
+  el.textContent = t; el.classList.toggle('long', t.length > 13 && t.length <= 19); el.classList.toggle('xlong', t.length > 19);
+}
+$('mback').onclick = () => { if (mathCat) { mathCat = null; loadMath(); } else go('aden'); };
+
 /* ---------- Math page ---------- */
 async function mathProgress() {
   const { data } = await sb.from('skill_progress').select('skill_id,stage').eq('child_id', S.kids.aden.id).like('skill_id', 'A.MA.%');
@@ -448,6 +464,7 @@ async function loadMath() {
   const best = {}, lvl = {}; Object.entries(rowsBy).forEach(([k, rs]) => { const b = bestRow(rs); best[k] = b.correct; lvl[k] = levelFor(byId[k], b.correct, b.answered); });
   const pn = planNext(plan), next = pn ? pn.sk : nextSkill(pm), placed = Object.keys(pm).length > 0;
   const head = '';
+  setMathTitle(); $('mboard').scrollTop = 0;
   if (!mathCat) {
     $('mtopics').innerHTML = head + `<div class="cats">${CATEGORIES.map(c => {
       const list = courseOf(c.id), done = list.filter(s => (pm[s.id] || 1) >= 5).length, prac = list.filter(s => (pm[s.id] || 1) >= 3).length;
@@ -509,6 +526,12 @@ async function loadBadges() {
   try {
     const { data: { session } } = await sb.auth.getSession(); if (!session) return;
     const hd = Math.max(screen.width, screen.height) * (window.devicePixelRatio || 1) > 2200;
+    fetch(`/api/badge?kid=aden&level=${hd ? 'subjecthd' : 'subject'}`, { headers: { Authorization: 'Bearer ' + session.access_token } }).then(async e => {
+      if (!e.ok) return; const url = URL.createObjectURL(await e.blob());
+      document.querySelectorAll('.sstage[data-template="subject"]').forEach(st => {
+        const img = st.querySelector('.simg'); img.onload = () => { st.querySelector('.sstagebg').src = url; st.hidden = false; st.parentElement.classList.add('staged'); stageMoved(st.parentElement.id); }; img.src = url;
+      });
+    }).catch(() => {});
     fetch(`/api/badge?kid=aden&level=${hd ? 'classroomhd' : 'classroom'}`, { headers: { Authorization: 'Bearer ' + session.access_token } }).then(async e => {
       if (!e.ok) return; const url = URL.createObjectURL(await e.blob()), img = $('astageimg');
       img.onload = () => { $('astagebg').src = url; $('astage').hidden = false; $('aden').classList.add('staged'); }; img.src = url;
