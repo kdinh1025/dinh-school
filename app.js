@@ -386,7 +386,9 @@ function buildEnPlan(pr, start, n) {
   const stage = id => (P[id] ? P[id].stage : 1), earlier = id => P[id] && new Date(P[id].updated_at) < start;
   const add = id => { if (pick.length < n && !pick.includes(id)) pick.push(id); };
   ready.filter(a => P[a.id] && stage(a.id) < 4 && earlier(a.id)).forEach(a => add(a.id));
-  ready.filter(a => stage(a.id) < 4).sort((a, b) => a.grade - b.grade || EN.indexOf(a) - EN.indexOf(b)).forEach(a => add(a.id));
+  const next = ready.filter(a => stage(a.id) < 4).sort((a, b) => a.grade - b.grade || EN.indexOf(a) - EN.indexOf(b)), cats = () => pick.map(id => enById[id].cat);
+  next.forEach(a => { if (!cats().includes(a.cat)) add(a.id); });  // different topics first, so the two English missions aren't both vocabulary
+  next.forEach(a => add(a.id));
   ready.forEach(a => add(a.id));
   return pick;
 }
