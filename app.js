@@ -341,13 +341,54 @@ async function loadAden() {
   const n = (data || []).length;
   $('astars').textContent = `⭐ ${n} star${n === 1 ? '' : 's'} this week`;
   if (n) $('anewest').textContent = '⭐ ' + data[0].label;
-  loadToday();
-  const pm = await mathProgress();
-  if (Object.keys(pm).length) { const nx = nextSkill(pm); $('cont1').textContent = 'Next up in Math'; $('cont2').textContent = nx.name; $('cont3').textContent = `Grade ${nx.grade} · ${STAGES[pm[nx.id] || 1]}`; $('contgo').textContent = 'Continue →'; }
+  const [pm, plan] = await Promise.all([mathProgress(), todayPlan()]);
+  loadToday(plan);
+  if (Object.keys(pm).length) {
+    const nx = planNext(plan), n = plan.filter(p => p.done).length;
+    if (nx) { $('cont1').textContent = `Today's ${plan.length} · ${n} of ${plan.length} done`; $('cont2').textContent = nx.sk.name; $('cont3').textContent = `${CATEGORIES.find(c => c.id === nx.sk.cat)?.name || 'Math'} · Grade ${nx.sk.grade} · ${STAGES[pm[nx.sk.id] || 1]}`; $('contgo').textContent = n ? 'Next →' : 'Start →'; }
+    else { $('cont1').textContent = `Today's ${plan.length} · all done 🎉`; $('cont2').textContent = 'Great work today!'; $('cont3').textContent = 'Want more? Pick any activity for free play.'; $('contgo').textContent = 'Free play →'; }
+  }
 }
 
+/* ---------- Today's 5: a fixed daily plan of different activities ---------- */
+const PLAN_N = 5;
+const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+function buildPlan(pr, start) {
+  const P = Object.fromEntries(pr.map(p => [p.skill_id, p])), pick = [];
+  const stage = id => (P[id] ? P[id].stage : 1), earlier = id => P[id] && new Date(P[id].updated_at) < start;
+  const add = id => { if (pick.length < PLAN_N && !pick.includes(id)) pick.push(id); };
+  // 1. Review: started on an earlier day but not yet Practicing, so a 2nd day moves it up (max 2)
+  SKILLS.filter(sk => P[sk.id] && stage(sk.id) < 4 && earlier(sk.id)).slice(0, 2).forEach(sk => add(sk.id));
+  // 2. New: the next unfinished activity in each category, easiest grade first, one per category for variety
+  const usedCat = new Set(pick.map(id => byId[id].cat));
+  const nextIn = c => courseOf(c.id).find(sk => stage(sk.id) < 4 && !pick.includes(sk.id));
+  CATEGORIES.map(nextIn).filter(Boolean).sort((a, b) => a.grade - b.grade || SKILLS.indexOf(a) - SKILLS.indexOf(b))
+    .forEach(sk => { if (!usedCat.has(sk.cat)) { add(sk.id); usedCat.add(sk.cat); } });
+  // 3. Still short: more unfinished ones, then Practicing ones that need a 3rd day to be Mastered
+  SKILLS.filter(sk => stage(sk.id) < 4).forEach(sk => add(sk.id));
+  SKILLS.filter(sk => stage(sk.id) === 4 && earlier(sk.id)).forEach(sk => add(sk.id));
+  SKILLS.forEach(sk => add(sk.id));
+  return pick;
+}
+async function todayPlan() {
+  const child = S.kids.aden; if (!child) return [];
+  const key = dayKey(), start = new Date(); start.setHours(0, 0, 0, 0);
+  const read = async () => (await sb.from('daily_plans').select('steps').eq('child_id', child.id).eq('plan_date', key).maybeSingle()).data;
+  let steps = (await read())?.steps;
+  if (!Array.isArray(steps) || !steps.length) {
+    const { data: pr } = await sb.from('skill_progress').select('skill_id,stage,updated_at').eq('child_id', child.id).like('skill_id', 'A.MA.%');
+    steps = buildPlan(pr || [], start);
+    await sb.from('daily_plans').upsert({ child_id: child.id, plan_date: key, steps }, { onConflict: 'child_id,plan_date', ignoreDuplicates: true });
+    const again = (await read())?.steps; if (Array.isArray(again) && again.length) steps = again;  // another device may have made it first
+  }
+  const { data: sc } = await sb.from('session_scores').select('skill_id').eq('child_id', child.id).gte('created_at', start.toISOString());
+  const done = new Set((sc || []).map(r => r.skill_id));
+  return steps.filter(id => byId[id]).map(id => ({ sk: byId[id], done: done.has(id) }));
+}
+const planNext = plan => plan.find(p => !p.done);
+
 /* ---------- Today dashboard (what Aden finished today) ---------- */
-async function loadToday() {
+async function loadToday(plan = []) {
   const child = S.kids.aden; if (!child) return;
   const start = new Date(); start.setHours(0, 0, 0, 0);
   $('tdate').textContent = start.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
@@ -368,20 +409,25 @@ async function loadToday() {
   const correct = today.reduce((a, r) => a + r.correct, 0);
   $('tstats').innerHTML = [['🎯', today.length, today.length === 1 ? 'round' : 'rounds'], ['✅', correct, 'correct'], ['⏱', today.length * 5, 'minutes'], ['⭐', (rw || []).length, (rw || []).length === 1 ? 'star' : 'stars']]
     .map(([i, n, l]) => `<div class="tstat"><b>${i} ${n}</b><small>${l} today</small></div>`).join('');
+  const nDone = plan.filter(p => p.done).length;
+  const planHTML = plan.length ? `<h3 style="margin:2px 0 8px">Today's ${plan.length} <small style="font-weight:600;opacity:.6">${nDone} of ${plan.length} done${nDone === plan.length ? ' 🎉' : ''}</small></h3>
+    <div class="tplan">${plan.map((p, i) => `<button class="tpi${p.done ? ' done' : ''}${p === planNext(plan) ? ' next' : ''}" data-skill="${p.sk.id}"><span class="ck">${p.done ? '✓' : i + 1}</span><span><b>${esc(p.sk.name)}</b><small>${esc(CATEGORIES.find(c => c.id === p.sk.cat)?.name || 'Math')} · Grade ${p.sk.grade}</small></span></button>`).join('')}</div>` : '';
   if (!rows.length) {
-    $('tbody').innerHTML = `<div class="tempty"><b>No rounds yet today.</b><br>${qn ? `You answered ${qn} questions so far. ` : ''}Play a 5-minute math round to earn your first badge of the day!<br><button class="go" data-go="math">Go to Math →</button></div>`;
+    $('tbody').innerHTML = planHTML + `<div class="tempty"><b>No rounds yet today.</b><br>${qn ? `You answered ${qn} questions so far. ` : ''}Start with number 1 above to earn your first badge of the day!</div>`;
     return;
   }
   // highest badge per activity today
   const top = {}; rows.forEach(x => { if (!top[x.sk.id] || x.lv.idx > top[x.sk.id].lv.idx) top[x.sk.id] = x; });
   const badges = Object.values(top).sort((a, b) => b.lv.idx - a.lv.idx);
-  $('tbody').innerHTML = `<h3 style="margin:2px 0 8px">Badges earned today</h3>
+  $('tbody').innerHTML = planHTML + `<h3 style="margin:14px 0 8px">Badges earned today</h3>
     <div class="tbadges">${badges.map(x => `<div class="tbadge">${lvlBadge(x.lv, true)}<span><b>${esc(x.lv.name)}</b><br>${esc(x.sk.name)}</span></div>`).join('')}</div>
     <h3 style="margin:2px 0 8px">Completed today</h3>
     <div class="tlist">${rows.slice().reverse().map(x => `<div class="trow"><span class="tm">${new Date(x.r.created_at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</span>
       <span class="nm"><b>${esc(x.sk.name)}${x.up ? '<span class="ttag up">⬆ Level up!</span>' : ''}${x.best && !x.first ? '<span class="ttag best">🏆 New best</span>' : ''}</b><small>${esc(CATEGORIES.find(c => c.id === x.sk.cat)?.name || 'Math')} · Grade ${x.sk.grade}</small></span>
       <span class="sc">${x.r.correct}<small style="font-size:12px;font-weight:600;opacity:.6"> / ${x.r.answered}</small></span>${lvlBadge(x.lv)}</div>`).join('')}</div>`;
 }
+
+$('tbody').addEventListener('click', e => { const b = e.target.closest('[data-skill]'); if (b) { S.lessonMode = 'lesson'; S.lessonSkill = b.dataset.skill; go('lesson'); } });
 
 /* ---------- Math page ---------- */
 async function mathProgress() {
@@ -391,12 +437,12 @@ async function mathProgress() {
 function nextSkill(pm) { return SKILLS.find(s => (pm[s.id] || 1) < 4) || SKILLS.find(s => (pm[s.id] || 1) < 5) || SKILLS[SKILLS.length - 1]; }
 let mathCat = null;
 async function loadMath() {
-  const [pm, { data: sc }] = await Promise.all([mathProgress(), sb.from('session_scores').select('skill_id,correct,answered').eq('child_id', S.kids.aden.id)]);
+  const [pm, { data: sc }, plan] = await Promise.all([mathProgress(), sb.from('session_scores').select('skill_id,correct,answered').eq('child_id', S.kids.aden.id), todayPlan()]);
   const rowsBy = {}; (sc || []).forEach(r => (rowsBy[r.skill_id] ||= []).push(r));
   const best = {}, lvl = {}; Object.entries(rowsBy).forEach(([k, rs]) => { const b = bestRow(rs); best[k] = b.correct; lvl[k] = levelFor(byId[k], b.correct, b.answered); });
-  const next = nextSkill(pm), placed = Object.keys(pm).length > 0;
+  const pn = planNext(plan), next = pn ? pn.sk : nextSkill(pm), placed = Object.keys(pm).length > 0;
   const head = `<button class="topic" data-placement="1" style="border-color:#ffd166"><span><b>${placed ? 'Retake the placement check' : 'Start with the placement check'}</b><br><small>About 10 minutes. Finds your starting level.</small></span><span class="stage" style="background:#ffd166;color:#14213d">Placement</span></button>
-    <button class="topic" data-skill="${next.id}" style="border-color:#ff8a3d"><span><b>Next up: ${esc(next.name)}</b><br><small>${esc(CATEGORIES.find(c => c.id === next.cat).name)} · Grade ${next.grade}</small></span><span class="stage" style="background:#ff8a3d;color:#fff">Go</span></button>`;
+    <button class="topic" data-skill="${next.id}" style="border-color:#ff8a3d"><span><b>Next up: ${esc(next.name)}</b><br><small>${pn ? `Today's ${plan.length}: ${plan.filter(p => p.done).length} of ${plan.length} done · ` : ''}${esc(CATEGORIES.find(c => c.id === next.cat).name)} · Grade ${next.grade}</small></span><span class="stage" style="background:#ff8a3d;color:#fff">Go</span></button>`;
   if (!mathCat) {
     $('mtopics').innerHTML = head + `<div class="cats">${CATEGORIES.map(c => {
       const list = courseOf(c.id), done = list.filter(s => (pm[s.id] || 1) >= 5).length, prac = list.filter(s => (pm[s.id] || 1) >= 3).length;
@@ -421,8 +467,10 @@ $('mtopics').addEventListener('click', e => {
 });
 $('contgo').onclick = async () => {
   const pm = await mathProgress();
-  if (!Object.keys(pm).length) S.lessonMode = 'placement'; else { S.lessonMode = 'lesson'; S.lessonSkill = nextSkill(pm).id; }
-  go('lesson');
+  if (!Object.keys(pm).length) { S.lessonMode = 'placement'; go('lesson'); return; }
+  const nx = planNext(await todayPlan());
+  if (!nx) { go('math'); return; }
+  S.lessonMode = 'lesson'; S.lessonSkill = nx.sk.id; go('lesson');
 };
 
 /* ---------- Aden lesson (5-minute round) and placement ---------- */
@@ -584,9 +632,15 @@ async function endRound() {
   $('lhb').style.display = 'block';
   sfx('lvl' + topLv.idx);
   $('lhb').innerHTML = `<div class="lvlend">${oldLv && nowLv.idx > oldLv.idx ? '<div class="lvlup">⬆️ Level up!</div>' : ''}${lvlBadge(topLv, true)}<div><small>This round: ${nowLv.icon} ${nowLv.name}${topLv !== nowLv ? ` · Your level: ${topLv.icon} ${topLv.name}` : ''}</small><br><small>${esc(nextText(topLv))}</small></div></div>`;
-  $('lagain').hidden = false;
+  $('lagain').hidden = false; $('lnextb').hidden = true;
+  todayPlan().then(plan => { const nx = planNext(plan), n = plan.filter(p => p.done).length;
+    const b = $('lnextb'); b.hidden = false;
+    if (nx) { b.textContent = `Next activity (${n} of ${plan.length} done): ${nx.sk.name} →`; b.dataset.skill = nx.sk.id; }
+    else { b.textContent = `All ${plan.length} done today! 🎉 Back to my page`; b.dataset.skill = ''; }
+  }).catch(() => {});
   if (score > 0) await giveStar('aden', `${sk.name}: ${score} correct in 5 minutes`, score > best ? 'improvement' : 'effort');
 }
+$('lnextb').onclick = () => { const id = $('lnextb').dataset.skill; if (!id) { go('aden'); return; } S.lessonMode = 'lesson'; S.lessonSkill = id; startLesson(); window.scrollTo(0, 0); };
 $('lagainb').onclick = () => { S.lessonMode = 'lesson'; startLesson(); const g = $('ltcgo'); if (g) g.click(); };
 async function placementStep(ok) {
   lres.push(ok);

@@ -313,7 +313,7 @@ h1,h2{line-height:1.08;margin:0}
       <div class="prob" id="lprob"></div>
       <div class="pic" id="lpic"></div>
       <div class="ans"><span class="badge" id="lmark" aria-live="polite"></span><input id="lin" inputmode="numeric" aria-label="Your answer" autocomplete="off"><button class="go" id="lcheck">Check</button><button class="go" id="lskip" type="button" style="background:#e8eef8;box-shadow:0 4px 0 #c9d6ea" hidden>Skip</button></div>
-      <div class="row" id="lagain" hidden style="justify-content:center;margin-top:14px"><button class="go" id="lagainb" type="button">Play again</button></div>
+      <div class="row" id="lagain" hidden style="justify-content:center;margin-top:14px;gap:10px;flex-wrap:wrap"><button class="go" id="lnextb" type="button" hidden style="background:#ff8a3d;color:#fff;box-shadow:0 4px 0 #c2571b"></button><button class="go" id="lagainb" type="button" style="background:#e8f0ff;box-shadow:0 4px 0 #b8c8ea">Play again</button></div>
       <div class="hintrow" style="text-align:center;margin-top:12px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button class="go" id="lhint" style="background:#bfe3ff;box-shadow:0 4px 0 #7cc6ff">💡 Hint</button><button class="go" id="ltrickb" type="button" style="background:#ffe8a3;box-shadow:0 4px 0 #e0b84a">⚡ Trick</button></div>
       <div class="hintbox" id="lhb"></div>
       <div class="lfb" id="lfb"></div>
@@ -747,6 +747,13 @@ h1,h2{line-height:1.08;margin:0}
 .trow .lvlpic img{width:46px;height:46px}.trow .lvlpic b{display:none}
 .ttag{display:inline-block;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:700;margin-left:6px}
 .ttag.up{background:#ffe066;color:#5c3d00}.ttag.best{background:#d3f9d8;color:#1b5e20}
+.tplan{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:6px}
+@media (max-width:900px){.tplan{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}}
+.tpi{display:flex;flex-direction:column;gap:6px;align-items:center;text-align:center;background:#fff;border:3px solid #e6eefc;border-radius:16px;padding:10px;color:#1d2b4f;cursor:pointer;font:inherit}
+.tpi b{display:block;font-size:15px;line-height:1.2}.tpi small{font-size:12px;opacity:.65}
+.tpi .ck{flex:none;width:34px;height:34px;border-radius:50%;background:#e8f0ff;display:grid;place-items:center;font-weight:800}
+.tpi.done{background:#ebfbee;border-color:#b2f2bb}.tpi.done .ck{background:#2dc653;color:#fff}
+.tpi.next{border-color:#ff8a3d;box-shadow:0 0 0 3px #ffd8bf}.tpi.next .ck{background:#ff8a3d;color:#fff}
 .tempty{background:#f0f7ff;border:3px dashed #cfe6ff;border-radius:16px;padding:18px;text-align:center;color:#1d2b4f}
 .tempty .go{margin-top:10px}
 </style>
