@@ -100,6 +100,46 @@ function drumroll(start, dur, vol = 0.12) {
   f.type = 'bandpass'; f.frequency.value = 1400; f.Q.value = 0.7; g.gain.value = vol;
   src.buffer = buf; src.connect(f).connect(g).connect(sfxOut); src.start(t);
 }
+// wooden xylophone note
+function marimba(freq, start, dur, vol = 0.3) {
+  const t = actx.currentTime + start;
+  [[1, 1], [4, 0.25], [10, 0.06]].forEach(([m, v]) => { const o = actx.createOscillator(), g = actx.createGain(); o.type = 'sine'; o.frequency.value = freq * m;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol * v, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + dur / m ** 0.3);
+    o.connect(g).connect(sfxOut); o.start(t); o.stop(t + dur + 0.05); });
+}
+// shiny bell / glockenspiel note (bell-like overtones)
+function bell(freq, start, dur, vol = 0.12) {
+  const t = actx.currentTime + start;
+  [[1, 1], [2.76, 0.4], [5.4, 0.18], [8.93, 0.08]].forEach(([m, v]) => { const o = actx.createOscillator(), g = actx.createGain(); o.type = 'sine'; o.frequency.value = freq * m;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol * v, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + dur / m ** 0.5);
+    o.connect(g).connect(sfxOut); o.start(t); o.stop(t + dur + 0.05); });
+}
+// cartoon slide whistle
+function slide(start, dur, from, to, vol = 0.1) {
+  const o = actx.createOscillator(), g = actx.createGain(), lfo = actx.createOscillator(), lg = actx.createGain(), t = actx.currentTime + start;
+  o.type = 'sine'; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + dur);
+  lfo.frequency.value = 9; lg.gain.value = 18; lfo.connect(lg).connect(o.frequency);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.05); g.gain.setValueAtTime(vol, t + dur * 0.8); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(sfxOut); o.start(t); lfo.start(t); o.stop(t + dur + 0.05); lfo.stop(t + dur + 0.05);
+}
+// snare drum hit
+function snare(start, vol = 0.2) {
+  const t = actx.currentTime + start, len = Math.floor(actx.sampleRate * 0.18), buf = actx.createBuffer(1, len, actx.sampleRate), d = buf.getChannelData(0);
+  for (let k = 0; k < len; k++) d[k] = (Math.random() * 2 - 1) * Math.exp(-9 * k / len);
+  const src = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain(); f.type = 'bandpass'; f.frequency.value = 2200; f.Q.value = 0.6; g.gain.value = vol * 1.6;
+  src.buffer = buf; src.connect(f).connect(g).connect(sfxOut); src.start(t);
+  tone(190, start, 0.1, 'triangle', vol * 0.6, 140, 0.002);
+}
+// crowd applause: lots of little claps, swelling then fading
+function applause(start, dur, vol = 0.1) {
+  const len = Math.floor(actx.sampleRate * dur), buf = actx.createBuffer(1, len, actx.sampleRate), d = buf.getChannelData(0), sr = actx.sampleRate;
+  for (let c = 0; c < dur * 70; c++) {
+    const at = Math.floor(Math.random() * (len - sr * 0.03)), env = Math.sin(Math.PI * at / len) ** 0.7, cl = Math.floor(sr * 0.02);
+    for (let k = 0; k < cl; k++) d[at + k] += (Math.random() * 2 - 1) * Math.exp(-k / (cl * 0.25)) * env * 0.6;
+  }
+  const src = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain(); f.type = 'bandpass'; f.frequency.value = 1800; f.Q.value = 0.5; g.gain.value = vol * 2;
+  src.buffer = buf; src.connect(f).connect(g).connect(sfxOut); src.start(actx.currentTime + start);
+}
 // cymbal crash: bright noise that rings out
 function crash(start, dur, vol = 0.18) {
   const len = Math.floor(actx.sampleRate * dur), buf = actx.createBuffer(1, len, actx.sampleRate), d = buf.getChannelData(0);
@@ -140,34 +180,41 @@ function sfx(kind) {
       [784, 988, 1175, 1568].forEach((fr, k) => tone(fr, 0.12 + k * 0.07, 0.35, 'triangle', 0.12)); sparkle(0.4, 5, 0.05);
       return 0.9;
     }
-    if (kind === 'lvl0') {   // Starter: simple "ta-da"
-      tone(784, 0, 0.18, 'triangle', 0.18); tone(1046.5, 0.18, 0.5, 'triangle', 0.18); return 0.8;
+    // Each level has its own instrument so the kids can tell which level they got from the very first note:
+    // Starter = xylophone + slide whistle, Challenger = bells, Master = trumpets + snare, Genius = drumroll + orchestra + fireworks + applause.
+    if (kind === 'lvl0') {   // Starter (about 2 s): bouncy xylophone tune and a silly slide whistle
+      [[523.3, 0], [659.3, 0.16], [784, 0.32], [659.3, 0.48], [784, 0.64]].forEach(([f, t]) => marimba(f, t, 0.35, 0.32));
+      slide(0.82, 0.45, 500, 1500, 0.11);
+      marimba(1046.5, 1.3, 0.7, 0.36); marimba(523.3, 1.3, 0.7, 0.2); return 2.1;
     }
-    if (kind === 'lvl1') {   // Challenger: rising sparkle
-      [523.3, 659.3, 784, 1046.5].forEach((f, k) => tone(f, k * 0.1, 0.25, 'triangle', 0.16));
-      tone(1318.5, 0.42, 0.55, 'triangle', 0.15); sparkle(0.45, 5); return 1.2;
+    if (kind === 'lvl1') {   // Challenger (about 2.8 s): sparkling bells run up and ring out
+      [[784, 0], [988, 0.13], [1174.7, 0.26], [1568, 0.39], [1174.7, 0.6], [1568, 0.73], [1975.5, 0.86]].forEach(([f, t]) => bell(f, t, 0.9, 0.13));
+      bell(2349.3, 1.15, 1.6, 0.15); bell(1174.7, 1.15, 1.6, 0.1); bell(784, 1.15, 1.6, 0.09);
+      sparkle(1.2, 10, 0.06); return 2.8;
     }
-    if (kind === 'lvl2') {   // Master: one bright trumpet call ending on a happy chord (no drums: that's saved for Genius)
-      horn(784, 0, 0.13, 0.08); horn(784, 0.15, 0.13, 0.08); horn(1046.5, 0.32, 0.4, 0.085);
-      horn(880, 0.78, 0.13, 0.08); horn(1174.7, 0.95, 0.9, 0.085);
-      [587.3, 740, 880].forEach(f => horn(f, 0.95, 0.9, 0.035)); tone(293.7, 0.95, 0.9, 'triangle', 0.1);
-      tone(1760, 0.98, 0.6, 'triangle', 0.07); sparkle(1.0, 8, 0.06); return 2.0;
+    if (kind === 'lvl2') {   // Master (about 3.8 s): trumpet fanfare with snare drum, ending on a big happy chord
+      snare(0, 0.2); snare(0.15, 0.2); snare(0.3, 0.26);
+      horn(784, 0.3, 0.14, 0.09); horn(784, 0.46, 0.14, 0.09); horn(784, 0.62, 0.14, 0.09); horn(1046.5, 0.8, 0.5, 0.095);
+      horn(880, 1.35, 0.14, 0.09); horn(988, 1.52, 0.14, 0.09); snare(1.52, 0.2);
+      snare(1.7, 0.3); crash(1.7, 1.2, 0.09);
+      horn(1174.7, 1.7, 1.6, 0.095); [587.3, 740, 880].forEach(f => horn(f, 1.7, 1.6, 0.04)); tone(293.7, 1.7, 1.6, 'triangle', 0.14);
+      sparkle(1.8, 12, 0.06); return 3.8;
     }
-    if (kind === 'lvl3') {   // Genius: GRAND FINALE: building drumroll, crash + boom, climbing fanfare, key change, fireworks
-      drumroll(0, 1.4, 0.16);
+    if (kind === 'lvl3') {   // Genius (about 8 s): GRAND FINALE: drumroll, crash + boom, climbing fanfare, key change, fireworks, applause
+      drumroll(0, 1.4, 0.18);
       crash(1.4, 2.2, 0.2); boom(1.4, 0.5);
-      // fanfare climbs: C major, then up a step to D major for the big finish
-      [[523.3, 0], [659.3, 0.14], [784, 0.28], [1046.5, 0.42]].forEach(([f, t]) => horn(f, 1.4 + t, 0.18, 0.085));
+      [[523.3, 0], [659.3, 0.14], [784, 0.28], [1046.5, 0.42]].forEach(([f, t]) => horn(f, 1.4 + t, 0.18, 0.09));
       [261.6, 523.3, 659.3, 784, 1046.5].forEach(f => horn(f, 1.98, 0.9, 0.05));
       tone(130.8, 1.98, 0.9, 'triangle', 0.16);
-      [[587.3, 0], [740, 0.12], [880, 0.24]].forEach(([f, t]) => horn(f, 2.95 + t, 0.16, 0.09));
+      [[587.3, 0], [740, 0.12], [880, 0.24]].forEach(([f, t]) => horn(f, 2.95 + t, 0.16, 0.095));
       boom(3.32, 0.45); crash(3.32, 2.6, 0.17);
       [293.7, 587.3, 740, 880, 1174.7].forEach(f => horn(f, 3.32, 1.9, 0.055));
       tone(146.8, 3.32, 2.0, 'triangle', 0.18); tone(2349.3, 3.4, 1.6, 'sine', 0.05);
       firework(3.6, 0.08); firework(4.05, 0.07); firework(4.45, 0.08); firework(4.8, 0.06);
       sparkle(3.5, 24, 0.055);
-      tone(1760, 5.3, 1.1, 'sine', 0.09); tone(2349.3, 5.45, 1.3, 'sine', 0.08);   // final twinkle bell
-      return 6.4;
+      applause(4.6, 3.2, 0.24);
+      bell(1760, 5.4, 1.6, 0.11); bell(2349.3, 5.6, 1.8, 0.1);   // final twinkle bells
+      return 8.0;
     }
   } catch (e) { /* audio not available */ }
   return 0;
