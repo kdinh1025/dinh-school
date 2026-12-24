@@ -113,6 +113,31 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true });
     }
 
+    if (mode === 'grade') {
+      // Checks a short piece of the child's writing or speech (English activities). One Haiku call: score, kind feedback, safety note.
+      if (!child.ai_enabled) return res.status(403).json({ error: 'AI is switched off for this child' });
+      const task = String(body.task || '').slice(0, 300), prompt = String(body.prompt || '').slice(0, 1500), rubric = String(body.rubric || '').slice(0, 600);
+      const answer = String(body.answer || '').slice(0, 1500), spoken = !!body.spoken;
+      if (!answer.trim()) return res.status(400).json({ error: 'Nothing to check' });
+      const r = await claude(HAIKU, `${SAFETY}
+
+You check short ${spoken ? 'spoken answers (turned into text by speech recognition, so ignore small word or punctuation errors)' : 'pieces of writing'} by ${child.first_name}, about 7 to 8 years old.
+Grade fairly for a second grader: reward effort and meeting the goal; do not demand adult-level writing.${spoken ? '' : ' Small spelling mistakes are fine unless the task is about spelling.'}
+Reply with ONLY a JSON object, no other text:
+{"score": 0-3, "feedback": "2 short, warm sentences: one specific thing done well, then one tip (or a fixed example) to make it even better", "concern": "none" or a short reason}
+Score: 3 = meets the goal very well, 2 = meets the goal, 1 = tried but missed part of the goal, 0 = blank, off-topic or not an attempt.
+concern: anything a parent should know (the child says they are sad, hurt, scared or unsafe, or writes something unkind or inappropriate). Otherwise "none".`,
+        [{ role: 'user', content: `Activity: ${task}\nWhat the child was asked: ${prompt}\nGoal: ${rubric}\nChild's ${spoken ? 'spoken answer' : 'writing'}: """${answer}"""` }], 250);
+      await logUsage(HAIKU, r);
+      let out = {}; try { out = JSON.parse((r.text.match(/\{[\s\S]*\}/) || ['{}'])[0]); } catch { out = {}; }
+      const score = Math.max(0, Math.min(3, Number(out.score) || 0));
+      const concern = out.concern && !/^none\.?$/i.test(out.concern) ? String(out.concern).slice(0, 200) : null;
+      const feedback = concern ? 'Thank you for sharing. Please talk with a grown-up at home about this too.' : String(out.feedback || 'Nice work! Keep writing.').slice(0, 400);
+      await q('tutor_conversations', { method: 'POST', body: JSON.stringify({ child_id: child.id, subject: spoken ? 'speaking' : 'writing',
+        messages: [{ role: 'user', content: `${task}: ${prompt}\n\n${answer}` }, { role: 'assistant', content: `Score ${score}/3. ${feedback}` }], cost_usd: r.cost.toFixed(5), flagged: !!concern, flag_reason: concern }) });
+      return res.status(200).json({ score, ok: score >= 2, feedback });
+    }
+
     if (!child.ai_enabled) return res.status(403).json({ error: 'AI is switched off for this child', reply: RESTING });
     const msgs = cleanMessages(body.messages);
     if (!msgs.length) return res.status(400).json({ error: 'No question' });

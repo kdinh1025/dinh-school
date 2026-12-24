@@ -42,9 +42,9 @@ const pickVoice = () => { const want = store.get(VOICE_KEY); return voiceList.fi
 const isSmooth = v => v && voiceScore(v) >= 35;
 const VOICE_ON_KEY = 'dsVoiceOn';
 const voiceOn = () => store.get(VOICE_ON_KEY) === 'on';   // off unless a parent turns it on in Settings
-const say = (t, lang) => {
+const say = (t, lang, force) => {
   try {
-    if (!t || !window.speechSynthesis || !voiceOn()) return;
+    if (!t || !window.speechSynthesis || (!voiceOn() && !force)) return;
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(t);
     if (lang) { u.lang = lang; u.rate = 0.85; }
@@ -164,7 +164,7 @@ function fillVoices() {
   document.getElementById('sfxon').checked = sfxOn();
   const lat = document.getElementById('sfxlat');
   if (lat) { if (actx) { const ms = Math.round(((actx.baseLatency || 0) + (actx.outputLatency || 0)) * 1000); lat.textContent = `Sound delay on this device: about ${ms} ms${ms > 120 ? ' (high: Bluetooth speakers or headphones often add this. Wired or built-in speakers are faster.)' : ' (good)'}`; } else lat.textContent = 'Click anywhere once, then reopen Settings to see the sound delay on this device.'; }
-  document.getElementById('voiceon').checked = voiceOn();
+  document.getElementById('voiceon').checked = voiceOn(); document.getElementById('micon').checked = store.get('dsMic') !== 'off';
   document.getElementById('voicerate').value = parseFloat(store.get(RATE_KEY)) || 0.92;
   const smooth = voiceList.some(isSmooth), ios = /iPad|iPhone|Macintosh/.test(navigator.userAgent) && 'ontouchend' in document;
   document.getElementById('voicetip').textContent = smooth ? 'Voices marked ★ smooth sound the most natural.'
@@ -557,6 +557,7 @@ if ($('contgo')) $('contgo').onclick = async () => {
 
 /* ---------- Aden lesson (5-minute round) and placement ---------- */
 const ROUND = 300;
+const RS = () => (lq[0] && lq[0].skill.secs) || ROUND;   // writing and speaking rounds are longer
 let lq = [], li = 0, hints = 0, lres = [], lconvo = {}, lmsgs = [], plc = null, score = 0, firstTry = true, tEnd = 0, tTick = null, roundOver = false;
 function startLesson() {
   li = 0; lres = []; lconvo = {}; lmsgs = []; checking = false; score = 0; roundOver = false; clearInterval(tTick);
@@ -638,7 +639,7 @@ function tickTimer() {
   const left = Math.max(0, Math.ceil((tEnd - Date.now()) / 1000));
   $('ltimer').textContent = `⏱ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}   ⭐ ${score}`;
   $('ltimer').classList.toggle('low', left <= 30);
-  $('lbar').innerHTML = `<i class="d" style="flex:${ROUND - left}"></i><i style="flex:${left || 0.001}"></i>`;
+  $('lbar').innerHTML = `<i class="d" style="flex:${RS() - left}"></i><i style="flex:${left || 0.001}"></i>`;
   if (!$('lesson').classList.contains('on')) { clearInterval(tTick); return; }
   if (left === 0 && !roundOver) endRound();
 }
@@ -655,7 +656,7 @@ function showTrick(sk, before) {
 $('ltc').addEventListener('click', e => {
   if (e.target.id === 'ltcgo') {
     $('lpanel').classList.remove('showtrick');
-    tEnd = Date.now() + ROUND * 1000; $('ltimer').hidden = false; clearInterval(tTick); tickTimer(); tTick = setInterval(tickTimer, 250);
+    tEnd = Date.now() + RS() * 1000; $('ltimer').hidden = false; clearInterval(tTick); tickTimer(); tTick = setInterval(tickTimer, 250);
     drawL();
   } else if (e.target.id === 'ltcback') { $('lpanel').classList.remove('showtrick'); $('lin').focus(); }
 });
@@ -669,7 +670,9 @@ function drawL() {
   $('lsent').hidden = !q.sentence; $('lsent').textContent = q.sentence || '';
   $('lstory').hidden = !q.story; $('lstory').innerHTML = q.story ? `<b>${esc(q.story.title)}</b>${esc(q.story.text)}` : '';
   $('lch').hidden = !q.kind || q.kind === 'type'; $('lch').className = 'ech'; $('lch').innerHTML = '';
+  stopRec();
   if (q.kind && q.kind !== 'type') drawKind(q);
+  if (q.audio) { $('lsent').hidden = false; $('lsent').innerHTML = (q.sentence ? esc(q.sentence) + '<br>' : '') + '<button type="button" class="go elisten" id="elisten">🔊 Listen again</button>'; $('elisten').onclick = () => say(q.audio, null, true); setTimeout(() => say(q.audio, null, true), 350); }
   document.querySelector('#lpanel .ans').style.display = q.kind && q.kind !== 'type' ? 'none' : ''; $('lin').value = ''; $('lin').disabled = false; $('lcheck').disabled = false; $('lin').classList.remove('wrong', 'right'); $('lfb').className = 'lfb'; $('lmark').className = 'badge';
   $('lin').setAttribute('inputmode', q.kind === 'type' || q.fraction || q.time || skill.signed ? 'text' : /\./.test(q.text) ? 'decimal' : 'numeric');
   $('lin').placeholder = q.time ? '3:45' : q.fraction ? '7/6' : '';
@@ -686,6 +689,9 @@ $('lhint').onclick = () => {
 };
 function drawKind(q) {
   const box = $('lch'), b = (v, html, cls = 'eopt') => `<button class="${cls}" data-v="${esc(v)}" type="button">${html}</button>`;
+  box.onclick = null;
+  if (q.kind === 'write') return drawWrite(q, box);
+  if (q.kind === 'say') return drawSay(q, box);
   if (q.kind === 'choose') box.innerHTML = q.options.map(o => b(o, esc(o))).join('');
   else if (q.kind === 'tap') { box.classList.add('words'); box.innerHTML = q.words.map((w, i) => b(i, esc(w))).join(''); }
   else if (q.kind === 'sort') {
@@ -712,22 +718,118 @@ function drawKind(q) {
   }
   box.onclick = e => { const t = e.target.closest('.eopt,.bin'); if (t) answerKind(t.dataset.v, t); };
 }
+/* ---------- writing (checked by the AI tutor) and speaking (microphone) ---------- */
+const MIC_KEY = 'dsMic', micOn = () => store.get(MIC_KEY) !== 'off';
+const SRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null;
+function stopRec() { const r = rec; rec = null; if (r) { r.onend = null; r.onresult = null; r.onerror = null; try { r.abort(); } catch (e) {} } }
+const wcount = t => (t.trim().match(/[A-Za-z0-9']+/g) || []).length;
+function showNext() {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'go enext'; b.textContent = 'Next ➜';
+  b.onclick = () => { if (!roundOver) nextQ(); }; $('lch').append(b); b.focus();
+}
+async function gradeAI(q, answer, spoken) {
+  const sk = lq[li].skill;
+  try {
+    const { data: { session } } = await sb.auth.getSession();
+    const r = await fetch('/api/tutor', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
+      body: JSON.stringify({ mode: 'grade', childId: S.kids.aden.id, task: sk.name, prompt: q.prompt || q.text, rubric: q.rubric || '', answer, spoken }) });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok && typeof j.score === 'number') return { ok: j.ok, msg: j.feedback };
+  } catch (e) { /* offline or tutor resting */ }
+  return null;
+}
+async function checkOpen(q, text, spoken, el) {
+  // Open answers: the AI checks them; if the tutor is off or resting, a simple length check is used and a grown-up can read it later.
+  if (wcount(text) < (q.min || 1)) { $('lfb').className = 'lfb bad'; $('lfb').textContent = `Try to ${spoken ? 'say' : 'write'} at least ${q.min} words. You have ${wcount(text)}.`; return false; }
+  checking = true; $('lfb').className = 'lfb'; $('lfb').textContent = spoken ? 'Listening to your answer… 👂' : 'Reading your writing… ✏️';
+  const res = await gradeAI(q, text, spoken) || { ok: true, msg: `Great ${spoken ? 'speaking' : 'writing'}! (The checker is resting, so a grown-up can look at it later.)` };
+  if (roundOver) { checking = false; return false; }
+  await answerKind(text, el, res); checking = false; return res.ok;
+}
+function drawWrite(q, box) {
+  box.innerHTML = `<div class="ewrite"><textarea id="ewtext" rows="6" spellcheck="${q.spell === false ? 'false' : 'true'}" placeholder="Write here…">${esc(q.starter || '')}</textarea>
+    <div class="ewrow"><span id="ewcount" class="ewc"></span><button type="button" class="go" id="ewcheck">✓ Check my writing</button></div></div>`;
+  const ta = $('ewtext'), upd = () => { $('ewcount').textContent = `${wcount(ta.value)} words${q.min ? ` · goal: ${q.min}+` : ''}`; };
+  ta.oninput = upd; upd(); setTimeout(() => { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }, 50);
+  $('ewcheck').onclick = async () => { if (checking || roundOver) return; const btn = $('ewcheck'); btn.disabled = true; const ok = await checkOpen(q, ta.value, false, btn); if (!ok && $('ewcheck')) $('ewcheck').disabled = false; };
+}
+const normW = w => w.toLowerCase().replace(/[^a-z0-9']/g, '').replace(/'/g, '');
+function alignWords(target, heard) {   // longest common subsequence: which target words were read
+  const n = target.length, m = heard.length, d = Array.from({ length: n + 1 }, () => new Int16Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) d[i][j] = target[i] === heard[j] ? d[i + 1][j + 1] + 1 : Math.max(d[i + 1][j], d[i][j + 1]);
+  const hit = new Set(); let i = 0, j = 0;
+  while (i < n && j < m) { if (target[i] === heard[j]) { hit.add(i); i++; j++; } else if (d[i + 1][j] >= d[i][j + 1]) i++; else j++; }
+  return hit;
+}
+function drawSay(q, box) {
+  const words = q.passage ? q.passage.split(/\s+/) : [];
+  box.innerHTML = `<div class="esay">${q.passage ? `<div class="epass${words.length < 3 ? ' big' : ''}" id="epass">${words.map((w, i) => `<span data-i="${i}">${esc(w)}</span>`).join(' ')}</div>` : ''}
+    <div class="ewrow"><button type="button" class="go emic" id="emic">🎤 ${q.passage ? 'Start reading' : 'Start talking'}</button></div>
+    <div class="eheard" id="eheard" aria-live="polite"></div><div id="etypeb"></div></div>`;
+  const heardEl = $('eheard'), btn = $('emic');
+  const fallback = why => {
+    heardEl.textContent = why;
+    if (q.check === 'ai' || q.check === 'rule') {   // open answers can be typed instead
+      $('etypeb').innerHTML = `<div class="ewrite"><textarea id="ewtext" rows="3" placeholder="Type your answer instead…"></textarea><div class="ewrow"><button type="button" class="go" id="ewcheck">✓ Check</button></div></div>`;
+      $('ewcheck').onclick = async () => { if (checking || roundOver) return; const t = $('ewtext').value; if (q.check === 'ai') await checkOpen(q, t, true, $('ewcheck')); else judge(t, 0); };
+    }
+  };
+  if (!micOn()) return fallback('Microphone activities are turned off in Settings. A grown-up can turn them on, or you can skip.');
+  if (!SRec) return fallback('The microphone works in Chrome on the computer or Safari on iPad. You can skip this one.');
+  let finalText = '', tFirst = 0, tLast = 0, listening = false;
+  const judge = async (text, secs) => {
+    const heard = text.split(/\s+/).map(normW).filter(Boolean);
+    if (!heard.length) { heardEl.textContent = 'I didn\'t hear anything. Tap the microphone and try again.'; return; }
+    if (q.check === 'read') {
+      const target = words.map(normW), hit = alignWords(target, heard), acc = hit.size / target.length;
+      document.querySelectorAll('#epass span').forEach(sp => sp.className = hit.has(+sp.dataset.i) ? 'hit' : 'miss');
+      const wpm = secs > 1 ? Math.round(heard.length / (secs / 60)) : 0, need = q.acc || 0.85;
+      const fast = !q.wpm || wpm >= q.wpm;
+      const ok = acc >= need && fast;
+      const msg = `You read ${hit.size} of ${target.length} words right (${Math.round(acc * 100)}%)${q.wpm ? ` at ${wpm} words a minute (goal: ${q.wpm}+)` : ''}.` +
+        (ok ? (acc === 1 ? ' Perfect reading!' : ' Great reading!') : acc < need ? ' The orange words were missed. Read them carefully and try again.' : ' Try reading a little more smoothly, without stopping.');
+      return answerKind(text, btn, { ok, msg });
+    }
+    if (q.check === 'words') {
+      const ok = heard.some(w => q.need.map(normW).includes(w));
+      return answerKind(text, btn, { ok, msg: ok ? `Yes! You said "${q.need[0]}" clearly.` : `I heard "${text}". Look at the word again and say it slowly.` });
+    }
+    if (q.check === 'rule') {
+      const n = heard.length, hasKey = !q.keys || q.keys.some(k => heard.includes(normW(k)));
+      const ok = n >= (q.min || 4) && hasKey;
+      return answerKind(text, btn, { ok, msg: ok ? `"${text}" That's a complete sentence!` : n < (q.min || 4) ? `I heard "${text}". Answer with a whole sentence, like: ${q.example || 'My favorite … is …'}` : `I heard "${text}". Use words from the question in your answer.` });
+    }
+    return checkOpen(q, text, true, btn);   // 'ai'
+  };
+  const start = () => {
+    stopRec(); finalText = ''; tFirst = 0; heardEl.textContent = 'Listening… 👂'; document.querySelectorAll('#epass span').forEach(sp => sp.className = '');
+    const r = new SRec(); rec = r; r.lang = 'en-US'; r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
+    r.onresult = e => { let interim = ''; for (let i = e.resultIndex; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) finalText += ' ' + t; else interim += t; }
+      if (!tFirst) tFirst = Date.now(); tLast = Date.now(); heardEl.textContent = (finalText + ' ' + interim).trim(); };
+    r.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { listening = false; btn.textContent = '🎤 Start'; fallback('The microphone is blocked. A grown-up can allow it in the browser\'s address bar (the 🔒 or 🎤 icon), or you can skip.'); } };
+    r.onend = () => { if (rec !== r) return; rec = null; listening = false; btn.textContent = '🎤 Try again'; btn.classList.remove('on');
+      const text = (finalText || heardEl.textContent.replace(/^Listening… 👂$/, '')).trim(); judge(text, tFirst ? (tLast - tFirst) / 1000 + 1 : 0); };
+    try { r.start(); listening = true; btn.textContent = '■ Done'; btn.classList.add('on'); } catch (e) { fallback('The microphone could not start. You can skip this one.'); }
+  };
+  btn.onclick = () => { if (checking || roundOver) return; if (listening && rec) { try { rec.stop(); } catch (e) {} } else start(); };
+}
 function markKind(el, ok) { el.querySelectorAll('.cm-mk').forEach(x => x.remove()); const m = document.createElement('span'); m.className = 'cm-mk ' + (ok ? 'yes' : 'no'); m.textContent = ok ? '✓' : '✗'; el.append(m); el.classList.remove('yes', 'no'); void el.offsetWidth; el.classList.add(ok ? 'yes' : 'no'); }
-async function answerKind(v, el) {
-  if (checking || roundOver || li >= lq.length) return;
-  const { skill, q } = lq[li], res = enCheck(q, v), shown = q.kind === 'tap' ? q.words[v] : v;
+async function answerKind(v, el, forced) {
+  if ((checking && !forced) || roundOver || li >= lq.length) return;
+  const { skill, q } = lq[li], res = forced || enCheck(q, v), shown = q.kind === 'tap' ? q.words[v] : v;
   checking = true; sfx(res.ok ? 'yes' : 'no'); if (el) markKind(el, res.ok);
   if (plc) { checking = false; return; }
-  if (firstTry) recordAttempt('aden', skill.id, null, { text: q.text, sentence: q.sentence || (q.words || []).join(' ') || q.item }, String(shown), res.ok, hints, res.ok ? null : 'wrong');
+  if (firstTry) recordAttempt('aden', skill.id, null, { text: q.text, sentence: q.sentence || (q.words || []).join(' ') || q.item }, String(shown).slice(0, 600), res.ok, hints, res.ok ? null : 'wrong');
   firstTry = false;
   $('lfb').className = 'lfb ' + (res.ok ? 'good' : 'bad');
   if (res.ok) {
     score++; lres.push(hints); $('lcount').textContent = `${score} correct`;
-    $('lfb').textContent = hints ? 'Correct! Nice persistence.' : 'Correct! ⭐';
-    setTimeout(() => { checking = false; if (!roundOver) nextQ(); }, 700);
+    $('lfb').textContent = res.msg ? '⭐ ' + res.msg : hints ? 'Correct! Nice persistence.' : 'Correct! ⭐';
+    if (res.msg) { checking = false; showNext(); } else setTimeout(() => { checking = false; if (!roundOver) nextQ(); }, 700);
   } else {
     checking = false; try { navigator.vibrate && navigator.vibrate(120); } catch (e) {}
-    $('lfb').textContent = '✗ Not quite. Try again, use a hint, ask the tutor, or skip.';
+    $('lfb').textContent = res.msg ? '✗ ' + res.msg + ' Try again, or skip.' : '✗ Not quite. Try again, use a hint, ask the tutor, or skip.';
   }
 }
 function nextQ() { const sk = lq[li].skill; lq.push({ skill: sk, q: sk.make() }); li++; drawL(); }
@@ -768,7 +870,7 @@ function flash(ok) {
   if (!ok) { inp.select(); try { navigator.vibrate && navigator.vibrate(120); } catch (e) {} }
 }
 async function endRound() {
-  roundOver = true; clearInterval(tTick);
+  roundOver = true; clearInterval(tTick); stopRec();
   const sk = lq[li].skill;
   $('lin').disabled = true; $('lcheck').disabled = true; document.querySelector('#lpanel .ans').style.display = 'none'; $('lskip').hidden = true; $('lskip2').hidden = true; $('lhint').hidden = true; $('ltrickb').hidden = true; $('lhb').style.display = 'none'; $('lpic').innerHTML = '';
   $('lch').hidden = true; $('lsent').hidden = true; $('lstory').hidden = true;
@@ -779,7 +881,7 @@ async function endRound() {
   const pb = bestRow(prev || []), best = pb ? pb.correct : 0;
   const oldLv = pb ? levelFor(sk, pb.correct, pb.answered) : null, nowLv = levelFor(sk, score, answered);
   const topLv = !oldLv || nowLv.idx > oldLv.idx ? nowLv : oldLv;
-  const { data: ins } = await sb.from('session_scores').insert({ child_id: S.kids.aden.id, skill_id: sk.id, correct: score, answered, seconds: ROUND }).select('id').single();
+  const { data: ins } = await sb.from('session_scores').insert({ child_id: S.kids.aden.id, skill_id: sk.id, correct: score, answered, seconds: RS() }).select('id').single();
   loadBoard(sk.id, ins && ins.id);
   $('lfb').textContent = score > best ? `New personal best! (Before: ${best}) 🏆` : `Your best for this skill: ${best}. Keep going!`;
   $('lhb').style.display = 'block';
@@ -1199,6 +1301,7 @@ $('voicerate').oninput = e => store.set(RATE_KEY, e.target.value);
 $('sfxon').onchange = e => { store.set(SFX_KEY, e.target.checked ? 'on' : 'off'); if (e.target.checked) sfx('yes'); };
 $('sfxtry').onclick = () => { sfx('yes'); setTimeout(() => sfx('no'), 800); };
 document.querySelectorAll('[data-lvlsfx]').forEach(b => b.onclick = () => sfx('lvl' + b.dataset.lvlsfx));
+$('micon').onchange = e => store.set(MIC_KEY, e.target.checked ? 'on' : 'off');
 $('voiceon').onchange = e => { store.set(VOICE_ON_KEY, e.target.checked ? 'on' : 'off'); if (!e.target.checked) try { speechSynthesis.cancel(); } catch (er) {} else say("Hi Chloe! Let's do math together."); };
 $('voicetry').onclick = () => { const was = store.get(VOICE_ON_KEY); store.set(VOICE_ON_KEY, 'on'); say("Hi Chloe! Let's do math together. 3 plus 2 is 5!"); store.set(VOICE_ON_KEY, was || 'off'); };
 $('tgtbox').addEventListener('click', e => { const id = e.target.dataset.reset; if (id) saveTarget(id, tgtDefault(id)); });
