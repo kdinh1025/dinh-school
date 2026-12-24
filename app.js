@@ -405,7 +405,7 @@ async function loadToday(plan = []) {
   const correct = today.reduce((a, r) => a + r.correct, 0);
 
   const nDone = plan.filter(p => p.done).length;
-  const planHTML = plan.length ? `<h2 style="margin:0 0 10px">Today's ${plan.length} <small style="font-size:15px;font-weight:600;opacity:.6;margin-left:6px">${esc($('tdate').textContent)} · ${nDone} of ${plan.length} done${nDone === plan.length ? ' 🎉' : ''}</small></h2>
+  const planHTML = plan.length ? `<h2 style="margin:0 0 10px">To Do <small style="font-size:15px;font-weight:600;opacity:.6;margin-left:6px">${esc($('tdate').textContent)} · ${nDone} of ${plan.length} done${nDone === plan.length ? ' 🎉' : ''}</small></h2>
     <div class="tplan">${plan.map((p, i) => `<button class="tpi${p.done ? ' done' : ''}${p === planNext(plan) ? ' next' : ''}" data-skill="${p.sk.id}"><span class="ck">${p.done ? '✓' : i + 1}</span><span><b>${esc(p.sk.name)}</b></span></button>`).join('')}</div>` : '';
   if (!rows.length) {
     $('tbody').innerHTML = planHTML + `<div class="tempty"><b>No rounds yet today.</b><br>${qn ? `You answered ${qn} questions so far. ` : ''}Start with number 1 above to earn your first badge of the day!</div>`;
@@ -435,7 +435,7 @@ async function loadMath() {
   const best = {}, lvl = {}; Object.entries(rowsBy).forEach(([k, rs]) => { const b = bestRow(rs); best[k] = b.correct; lvl[k] = levelFor(byId[k], b.correct, b.answered); });
   const pn = planNext(plan), next = pn ? pn.sk : nextSkill(pm), placed = Object.keys(pm).length > 0;
   const head = `<button class="topic" data-placement="1" style="border-color:#ffd166"><span><b>${placed ? 'Retake the placement check' : 'Start with the placement check'}</b><br><small>About 10 minutes. Finds your starting level.</small></span><span class="stage" style="background:#ffd166;color:#14213d">Placement</span></button>
-    <button class="topic" data-skill="${next.id}" style="border-color:#ff8a3d"><span><b>Next up: ${esc(next.name)}</b><br><small>${pn ? `Today's ${plan.length}: ${plan.filter(p => p.done).length} of ${plan.length} done · ` : ''}${esc(CATEGORIES.find(c => c.id === next.cat).name)} · Grade ${next.grade}</small></span><span class="stage" style="background:#ff8a3d;color:#fff">Go</span></button>`;
+    <button class="topic" data-skill="${next.id}" style="border-color:#ff8a3d"><span><b>Next up: ${esc(next.name)}</b><br><small>${pn ? `To Do: ${plan.filter(p => p.done).length} of ${plan.length} done · ` : ''}${esc(CATEGORIES.find(c => c.id === next.cat).name)} · Grade ${next.grade}</small></span><span class="stage" style="background:#ff8a3d;color:#fff">Go</span></button>`;
   if (!mathCat) {
     $('mtopics').innerHTML = head + `<div class="cats">${CATEGORIES.map(c => {
       const list = courseOf(c.id), done = list.filter(s => (pm[s.id] || 1) >= 5).length, prac = list.filter(s => (pm[s.id] || 1) >= 3).length;
@@ -628,8 +628,8 @@ async function endRound() {
   $('lagain').hidden = false; $('lnextb').hidden = true;
   todayPlan().then(plan => { const nx = planNext(plan), n = plan.filter(p => p.done).length;
     const b = $('lnextb'); b.hidden = false;
-    if (nx) { b.textContent = `Next activity (${n} of ${plan.length} done): ${nx.sk.name} →`; b.dataset.skill = nx.sk.id; }
-    else { b.textContent = `All ${plan.length} done today! 🎉 Back to my page`; b.dataset.skill = ''; }
+    if (nx) { b.textContent = `Next on my To Do (${n} of ${plan.length} done): ${nx.sk.name} →`; b.dataset.skill = nx.sk.id; }
+    else { b.textContent = `To Do all done today! 🎉 Back to my page`; b.dataset.skill = ''; }
   }).catch(() => {});
   if (score > 0) await giveStar('aden', `${sk.name}: ${score} correct in 5 minutes`, score > best ? 'improvement' : 'effort');
 }
