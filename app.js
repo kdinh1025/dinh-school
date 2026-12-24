@@ -142,6 +142,10 @@ let entryHover = null;
 $('entry').addEventListener('mouseover', e => { const h = e.target.closest('.hot'); const key = h ? h.dataset.go : null; if (key && key !== entryHover) sfx('hover'); entryHover = key; });
 $('entry').addEventListener('mouseleave', () => { entryHover = null; });
 $('entry').addEventListener('click', e => { if (e.target.closest('.hot')) sfx('open'); }, true);
+let aHover = null;
+$('abox').addEventListener('mouseover', e => { const h = e.target.closest('.ahot,.tpi'); if (h && h !== aHover) sfx('hover'); aHover = h; });
+$('abox').addEventListener('mouseleave', () => { aHover = null; });
+$('abox').addEventListener('click', e => { if (e.target.closest('.ahot[data-go],.tpi')) sfx('open'); }, true);
 
 function fillVoices() {
   const sel = document.getElementById('voicesel'); if (!sel) return;
@@ -339,7 +343,7 @@ async function loadAden() {
   const week = new Date(); week.setDate(week.getDate() - 7);
   const { data } = await sb.from('rewards').select('label,created_at').eq('child_id', child.id).gte('created_at', week.toISOString()).order('created_at', { ascending: false });
   const n = (data || []).length;
-  $('astars').textContent = `⭐ ${n} star${n === 1 ? '' : 's'} this week`;
+  $('astars').textContent = `⭐ ${n} star${n === 1 ? '' : 's'} this week`; $('astarn').textContent = n;
   if (n && $('anewest')) $('anewest').textContent = '⭐ ' + data[0].label;
   const [pm, plan] = await Promise.all([mathProgress(), todayPlan()]);
   loadToday(plan);
@@ -405,8 +409,16 @@ async function loadToday(plan = []) {
   const correct = today.reduce((a, r) => a + r.correct, 0);
 
   const nDone = plan.filter(p => p.done).length;
-  const planHTML = plan.length ? `<h2 style="margin:0 0 10px">To Do <small style="font-size:15px;font-weight:600;opacity:.6;margin-left:6px">${esc($('tdate').textContent)} · ${nDone} of ${plan.length} done${nDone === plan.length ? ' 🎉' : ''}</small></h2>
+  const cards = plan.map((p, i) => `<button class="tpi${p.done ? ' done' : ''}${p === planNext(plan) ? ' next' : ''}" data-skill="${p.sk.id}"><span class="ck">${p.done ? '✓' : i + 1}</span><span><b>${esc(p.sk.name)}</b></span></button>`).join('');
+  $('amissions').innerHTML = cards;
+  $('aprogfill').style.width = plan.length ? (nDone / plan.length * 100) + '%' : '0%';
+  $('aprogtxt').textContent = plan.length ? (nDone === plan.length ? `All ${plan.length} missions done! 🎉` : `${nDone} of ${plan.length} missions done`) : '';
+  const planHTML = plan.length ? `<h2 style="margin:0 0 10px">Today's Missions <small style="font-size:15px;font-weight:600;opacity:.6;margin-left:6px">${esc($('tdate').textContent)} · ${nDone} of ${plan.length} done${nDone === plan.length ? ' 🎉' : ''}</small></h2>
     <div class="tplan">${plan.map((p, i) => `<button class="tpi${p.done ? ' done' : ''}${p === planNext(plan) ? ' next' : ''}" data-skill="${p.sk.id}"><span class="ck">${p.done ? '✓' : i + 1}</span><span><b>${esc(p.sk.name)}</b></span></button>`).join('')}</div>` : '';
+  const rowHTML = rows.slice().reverse().map(x => `<div class="trow"><span class="tm">${new Date(x.r.created_at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</span>
+      <span class="nm"><b>${esc(x.sk.name)}${x.up ? '<span class="ttag up">⬆ Level up!</span>' : ''}${x.best && !x.first ? '<span class="ttag best">🏆 New best</span>' : ''}</b></span>
+      <span class="sc">${x.r.correct}<small style="font-size:.6em;font-weight:600;opacity:.6"> / ${x.r.answered}</small></span>${lvlBadge(x.lv)}</div>`).join('');
+  $('adone').innerHTML = rows.length ? rowHTML : '<div class="aempty">Nothing finished yet today.<br>Start Mission 1! 🚀</div>';
   if (!rows.length) {
     $('tbody').innerHTML = planHTML + `<div class="tempty"><b>No rounds yet today.</b><br>${qn ? `You answered ${qn} questions so far. ` : ''}Start with number 1 above to earn your first badge of the day!</div>`;
     return;
@@ -420,6 +432,7 @@ async function loadToday(plan = []) {
       <span class="sc">${x.r.correct}<small style="font-size:12px;font-weight:600;opacity:.6"> / ${x.r.answered}</small></span>${lvlBadge(x.lv)}</div>`).join('')}</div>`;
 }
 
+$('amissions').addEventListener('click', e => { const b = e.target.closest('[data-skill]'); if (b) { S.lessonMode = 'lesson'; S.lessonSkill = b.dataset.skill; go('lesson'); } });
 $('tbody').addEventListener('click', e => { const b = e.target.closest('[data-skill]'); if (b) { S.lessonMode = 'lesson'; S.lessonSkill = b.dataset.skill; go('lesson'); } });
 
 /* ---------- Math page ---------- */
@@ -435,7 +448,7 @@ async function loadMath() {
   const best = {}, lvl = {}; Object.entries(rowsBy).forEach(([k, rs]) => { const b = bestRow(rs); best[k] = b.correct; lvl[k] = levelFor(byId[k], b.correct, b.answered); });
   const pn = planNext(plan), next = pn ? pn.sk : nextSkill(pm), placed = Object.keys(pm).length > 0;
   const head = `<button class="topic" data-placement="1" style="border-color:#ffd166"><span><b>${placed ? 'Retake the placement check' : 'Start with the placement check'}</b><br><small>About 10 minutes. Finds your starting level.</small></span><span class="stage" style="background:#ffd166;color:#14213d">Placement</span></button>
-    <button class="topic" data-skill="${next.id}" style="border-color:#ff8a3d"><span><b>Next up: ${esc(next.name)}</b><br><small>${pn ? `To Do: ${plan.filter(p => p.done).length} of ${plan.length} done · ` : ''}${esc(CATEGORIES.find(c => c.id === next.cat).name)} · Grade ${next.grade}</small></span><span class="stage" style="background:#ff8a3d;color:#fff">Go</span></button>`;
+    <button class="topic" data-skill="${next.id}" style="border-color:#ff8a3d"><span><b>Next up: ${esc(next.name)}</b><br><small>${pn ? `Missions: ${plan.filter(p => p.done).length} of ${plan.length} done · ` : ''}${esc(CATEGORIES.find(c => c.id === next.cat).name)} · Grade ${next.grade}</small></span><span class="stage" style="background:#ff8a3d;color:#fff">Go</span></button>`;
   if (!mathCat) {
     $('mtopics').innerHTML = head + `<div class="cats">${CATEGORIES.map(c => {
       const list = courseOf(c.id), done = list.filter(s => (pm[s.id] || 1) >= 5).length, prac = list.filter(s => (pm[s.id] || 1) >= 3).length;
@@ -496,6 +509,11 @@ const lvlBadge = (l, big) => S.badges[l.name]
 async function loadBadges() {
   try {
     const { data: { session } } = await sb.auth.getSession(); if (!session) return;
+    const hd = Math.max(screen.width, screen.height) * (window.devicePixelRatio || 1) > 2200;
+    fetch(`/api/badge?kid=aden&level=${hd ? 'classroomhd' : 'classroom'}`, { headers: { Authorization: 'Bearer ' + session.access_token } }).then(async e => {
+      if (!e.ok) return; const url = URL.createObjectURL(await e.blob()), img = $('astageimg');
+      img.onload = () => { $('astagebg').src = url; $('astage').hidden = false; $('aden').classList.add('staged'); }; img.src = url;
+    }).catch(() => {});
     fetch(`/api/badge?kid=home&level=${Math.max(screen.width, screen.height) * (window.devicePixelRatio || 1) > 2200 ? 'entrancehd' : 'entrance'}`, { headers: { Authorization: 'Bearer ' + session.access_token } }).then(async e => {
       if (!e.ok) return; const img = $('entryimg'); const url = URL.createObjectURL(await e.blob()); img.onload = () => { img.hidden = false; $('entry').classList.remove('noimg'); $('entrybg').src = url; $('entrybg').hidden = false; }; img.src = url;
     }).catch(() => {});
@@ -628,8 +646,8 @@ async function endRound() {
   $('lagain').hidden = false; $('lnextb').hidden = true;
   todayPlan().then(plan => { const nx = planNext(plan), n = plan.filter(p => p.done).length;
     const b = $('lnextb'); b.hidden = false;
-    if (nx) { b.textContent = `Next on my To Do (${n} of ${plan.length} done): ${nx.sk.name} →`; b.dataset.skill = nx.sk.id; }
-    else { b.textContent = `To Do all done today! 🎉 Back to my page`; b.dataset.skill = ''; }
+    if (nx) { b.textContent = `Next mission (${n} of ${plan.length} done): ${nx.sk.name} →`; b.dataset.skill = nx.sk.id; }
+    else { b.textContent = `All missions done today! 🎉 Back to my classroom`; b.dataset.skill = ''; }
   }).catch(() => {});
   if (score > 0) await giveStar('aden', `${sk.name}: ${score} correct in 5 minutes`, score > best ? 'improvement' : 'effort');
 }
