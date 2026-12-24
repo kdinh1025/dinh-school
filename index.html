@@ -163,7 +163,7 @@ h1,h2{line-height:1.08;margin:0}
 .stage{font-size:12px;border-radius:99px;padding:3px 10px;font-weight:600;white-space:nowrap}
 </style>
 <main class="view" id="math">
-  <div class="sstage" data-template="subject" hidden>
+  <div class="sstage" data-template="subject" data-kid="aden" hidden>
     <img class="sstagebg" alt="" aria-hidden="true">
     <div class="sbox">
       <img class="simg" alt="">
@@ -531,6 +531,16 @@ h1,h2{line-height:1.08;margin:0}
   <section class="panel" style="margin-top:12px"><div class="chat" id="xchat"></div><form class="tform" id="xform"><input id="xin" placeholder="Why do cats purr?" aria-label="Ask a question" autocomplete="off"><button class="go">Ask</button></form></section>
 </div></main>
 <main class="view" id="cmath">
+  <div class="sstage" data-template="subject" data-kid="chloe" hidden>
+    <img class="sstagebg" alt="" aria-hidden="true">
+    <div class="sbox cbox2">
+      <img class="simg" alt="">
+      <button class="ahot ahome" style="left:2.09%;top:1.91%;width:5.38%;height:9.99%" data-go="home" aria-label="Home"></button>
+      <button class="ahot ahome" style="left:8.97%;top:1.91%;width:5.38%;height:9.99%" id="cmsback" aria-label="Back"></button>
+      <div class="stitle" id="cmstitle" style="left:33.79%;top:3.19%;width:32.60%;height:9.03%">Mathematics</div>
+      <div class="sboard" id="cmsboard" style="left:17.22%;top:20.94%;width:76.97%;height:68.65%"></div>
+    </div>
+  </div>
   <div class="ctop">
     <button class="round" id="cmback" data-say="Back" aria-label="Back">⬅</button>
     <button class="cm-next" id="cmnext"></button>
@@ -863,6 +873,23 @@ h1,h2{line-height:1.08;margin:0}
 .cbox .astarn{color:#4a1170}
 .cbox .tpi.next{border-color:#d946a8;box-shadow:0 0 0 .25cqw #fbcfe8}.cbox .tpi.next .ck{background:#d946a8}
 .cbox .ahot:hover,.cbox .ahot:focus-visible{box-shadow:0 0 0 .35cqw #fff,0 0 2cqw .6cqw #ffb3e0cc}
+</style>
+<style>
+#cmath.staged>:not(.sstage){display:none}
+.cbox2 .stitle{text-shadow:.08cqw 0 0 #8a1238,-.08cqw 0 0 #8a1238,0 .08cqw 0 #8a1238,0 -.08cqw 0 #8a1238,.06cqw .06cqw 0 #8a1238,-.06cqw .06cqw 0 #8a1238,.06cqw -.06cqw 0 #8a1238,-.06cqw -.06cqw 0 #8a1238,0 .25cqw 0 #9b1b3c,0 .45cqw .7cqw #0006}
+.cbox2 .ahot:hover,.cbox2 .ahot:focus-visible{box-shadow:0 0 0 .35cqw #fff,0 0 2cqw .6cqw #ffb3e0cc}
+.sboard .cm-topics{grid-template-columns:repeat(3,1fr);gap:1.4cqw;margin:0;padding:0;max-width:none}
+.sboard .cm-topic{min-height:0;height:16.6cqw;border-radius:2cqw;gap:.4cqw;font-size:max(13px,2cqw);box-shadow:0 .45cqw 0 #0002}
+.sboard .cm-topic .ic{font-size:6cqw}
+.sboard .cm-topic small{font-size:max(10px,1.1cqw)}
+.sboard .cm-steps{max-width:none;padding:0;gap:.8cqw}
+.sboard .cm-step{border-radius:1.6cqw;padding:.7cqw 1.2cqw;gap:1.2cqw;font-size:max(13px,1.6cqw);box-shadow:0 .35cqw 0 #0002}
+.sboard .cm-step .num{width:3cqw;height:3cqw;font-size:max(11px,1.4cqw)}
+.sboard .cm-step .ic{font-size:3.4cqw}
+.sboard .cm-step .nm small{font-size:max(10px,1cqw)}
+.sboard .cm-step .st{font-size:max(11px,1.3cqw)}
+.sboard .cm-step .lvlpic img{width:4.4cqw;height:4.4cqw}.sboard .cm-step .lvlpic b{display:none}
+.sboard .cm-step.next{animation:none;outline:.35cqw solid #ff7eb6}
 </style>
 <!-- SOON DIALOG -->
 <style>

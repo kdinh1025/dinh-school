@@ -144,9 +144,9 @@ $('entry').addEventListener('mouseleave', () => { entryHover = null; });
 $('entry').addEventListener('click', e => { if (e.target.closest('.hot')) sfx('open'); }, true);
 document.querySelectorAll('.sbox').forEach(box => {
   let hv = null;
-  box.addEventListener('mouseover', e => { const h = e.target.closest('.ahot,.cat,.topic'); if (h && h !== hv) sfx('hover'); hv = h; });
+  box.addEventListener('mouseover', e => { const h = e.target.closest('.ahot,.cat,.topic,.cm-topic,.cm-step'); if (h && h !== hv) sfx('hover'); hv = h; });
   box.addEventListener('mouseleave', () => { hv = null; });
-  box.addEventListener('click', e => { if (e.target.closest('.ahot,.cat,.topic')) sfx('open'); }, true);
+  box.addEventListener('click', e => { if (e.target.closest('.ahot,.cat,.topic,.cm-topic,.cm-step')) sfx('open'); }, true);
 });
 let aHover = null;
 $('abox').addEventListener('mouseover', e => { const h = e.target.closest('.ahot,.tpi'); if (h && h !== aHover) sfx('hover'); aHover = h; });
@@ -444,11 +444,17 @@ $('tbody').addEventListener('click', e => { const b = e.target.closest('[data-sk
 /* ---------- subject template wiring ---------- */
 function stageMoved(view) {
   if (view === 'math') { $('mboard').appendChild($('mtopics')); setMathTitle(); }
+  if (view === 'cmath') { $('cmsboard').appendChild($('cmbody')); setCMathTitle(); }
 }
 function setMathTitle() {
   const t = mathCat ? CATEGORIES.find(c => c.id === mathCat)?.name || 'Mathematics' : 'Mathematics', el = $('mtitle');
   el.textContent = t; el.classList.toggle('long', t.length > 13 && t.length <= 19); el.classList.toggle('xlong', t.length > 19);
 }
+function setCMathTitle() {
+  const t = cmTopic ? CTOPICS.find(x => x.id === cmTopic)?.name || 'Mathematics' : 'Mathematics', el = $('cmstitle');
+  el.textContent = t; el.classList.toggle('long', t.length > 13 && t.length <= 19); el.classList.toggle('xlong', t.length > 19);
+}
+$('cmsback').onclick = () => { if (cmTopic) { cmTopic = null; drawCMath(); $('cmsboard').scrollTop = 0; } else go('chloe'); };
 $('mback').onclick = () => { if (mathCat) { mathCat = null; loadMath(); } else go('aden'); };
 
 /* ---------- Math page ---------- */
@@ -526,12 +532,12 @@ async function loadBadges() {
   try {
     const { data: { session } } = await sb.auth.getSession(); if (!session) return;
     const hd = Math.max(screen.width, screen.height) * (window.devicePixelRatio || 1) > 2200;
-    fetch(`/api/badge?kid=aden&level=${hd ? 'subjecthd' : 'subject'}`, { headers: { Authorization: 'Bearer ' + session.access_token } }).then(async e => {
+    ['aden', 'chloe'].forEach(kid => fetch(`/api/badge?kid=${kid}&level=${hd ? 'subjecthd' : 'subject'}`, { headers: { Authorization: 'Bearer ' + session.access_token } }).then(async e => {
       if (!e.ok) return; const url = URL.createObjectURL(await e.blob());
-      document.querySelectorAll('.sstage[data-template="subject"]').forEach(st => {
+      document.querySelectorAll(`.sstage[data-template="subject"][data-kid="${kid}"]`).forEach(st => {
         const img = st.querySelector('.simg'); img.onload = () => { st.querySelector('.sstagebg').src = url; st.hidden = false; st.parentElement.classList.add('staged'); stageMoved(st.parentElement.id); }; img.src = url;
       });
-    }).catch(() => {});
+    }).catch(() => {}));
     fetch(`/api/badge?kid=chloe&level=${hd ? 'classroomhd' : 'classroom'}`, { headers: { Authorization: 'Bearer ' + session.access_token } }).then(async e => {
       if (!e.ok) return; const url = URL.createObjectURL(await e.blob()), img = $('cstageimg');
       img.onload = () => { $('cstagebg').src = url; $('cstage').hidden = false; $('chloe').classList.add('staged'); }; img.src = url;
@@ -862,6 +868,7 @@ async function loadCMath() {
   drawCMath(true);
 }
 function drawCMath(greet) {
+  if (typeof setCMathTitle === 'function') setCMathTitle();
   const nx = cmNext();
   if (!cmTopic) {
     $('cmtitle').textContent = 'Math';
@@ -879,7 +886,7 @@ function drawCMath(greet) {
 }
 $('cmback').onclick = () => { if (cmTopic) { cmTopic = null; drawCMath(); } else go('chloe'); };
 $('cmhelp').onclick = () => say($('cmhelp').dataset.say);
-$('cmbody').addEventListener('click', e => { const t = e.target.closest('[data-topic]'); if (t) { cmTopic = t.dataset.topic; drawCMath(); window.scrollTo(0, 0); } });
+$('cmbody').addEventListener('click', e => { const t = e.target.closest('[data-topic]'); if (t) { cmTopic = t.dataset.topic; drawCMath(); window.scrollTo(0, 0); $('cmsboard').scrollTop = 0; } });
 document.addEventListener('click', e => { const b = e.target.closest('#cmath [data-game]'); if (b) { S.cGame = b.dataset.game; go('cgame'); } });
 
 let cgG = null, cgQ = null, cgScore = 0, cgAnswered = 0, cgTries = 0, cgLock = false, cgEnd = 0, cgTick = null, cgOver = true, cgLast = '';
