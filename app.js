@@ -343,11 +343,7 @@ async function loadAden() {
   if (n) $('anewest').textContent = '⭐ ' + data[0].label;
   const [pm, plan] = await Promise.all([mathProgress(), todayPlan()]);
   loadToday(plan);
-  if (Object.keys(pm).length) {
-    const nx = planNext(plan), n = plan.filter(p => p.done).length;
-    if (nx) { $('cont1').textContent = `Today's ${plan.length} · ${n} of ${plan.length} done`; $('cont2').textContent = nx.sk.name; $('cont3').textContent = `${CATEGORIES.find(c => c.id === nx.sk.cat)?.name || 'Math'} · Grade ${nx.sk.grade} · ${STAGES[pm[nx.sk.id] || 1]}`; $('contgo').textContent = n ? 'Next →' : 'Start →'; }
-    else { $('cont1').textContent = `Today's ${plan.length} · all done 🎉`; $('cont2').textContent = 'Great work today!'; $('cont3').textContent = 'Want more? Pick any activity for free play.'; $('contgo').textContent = 'Free play →'; }
-  }
+
 }
 
 /* ---------- Today's 5: a fixed daily plan of different activities ---------- */
@@ -407,7 +403,7 @@ async function loadToday(plan = []) {
     if (!prev || r.correct > prev.correct || (r.correct === prev.correct && r.answered < prev.answered)) bestSoFar[r.skill_id] = r;
   }
   const correct = today.reduce((a, r) => a + r.correct, 0);
-  $('tstats').innerHTML = [['🎯', today.length, today.length === 1 ? 'round' : 'rounds'], ['✅', correct, 'correct'], ['⏱', today.length * 5, 'minutes'], ['⭐', (rw || []).length, (rw || []).length === 1 ? 'star' : 'stars']]
+  $('tstats').innerHTML = [['🎯', today.length, today.length === 1 ? 'round' : 'rounds'], ['⭐', (rw || []).length, (rw || []).length === 1 ? 'star' : 'stars']]
     .map(([i, n, l]) => `<div class="tstat"><b>${i} ${n}</b><small>${l} today</small></div>`).join('');
   const nDone = plan.filter(p => p.done).length;
   const planHTML = plan.length ? `<h3 style="margin:2px 0 8px">Today's ${plan.length} <small style="font-weight:600;opacity:.6">${nDone} of ${plan.length} done${nDone === plan.length ? ' 🎉' : ''}</small></h3>
@@ -465,7 +461,7 @@ $('mtopics').addEventListener('click', e => {
   else if (b.dataset.cat) { mathCat = b.dataset.cat; loadMath(); window.scrollTo(0, 0); }
   else if (b.dataset.back) { mathCat = null; loadMath(); }
 });
-$('contgo').onclick = async () => {
+if ($('contgo')) $('contgo').onclick = async () => {
   const pm = await mathProgress();
   if (!Object.keys(pm).length) { S.lessonMode = 'placement'; go('lesson'); return; }
   const nx = planNext(await todayPlan());

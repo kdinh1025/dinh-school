@@ -120,10 +120,6 @@ h1,h2{line-height:1.08;margin:0}
     </div>
     <div class="agrid">
       <div style="display:grid;gap:16px">
-        <section class="panel cont">
-          <div><small id="cont1">Next up in Math</small><big id="cont2">Take the placement check</big><small id="cont3">Find your starting level</small></div>
-          <button class="go" id="contgo">Start →</button>
-        </section>
         <section class="panel tday">
           <h2>Today <small id="tdate"></small></h2>
           <div class="tstats" id="tstats"></div>
@@ -731,7 +727,7 @@ h1,h2{line-height:1.08;margin:0}
 </style>
 <style>
 .tday h2 small{font-size:15px;font-weight:600;opacity:.6;margin-left:6px}
-.tstats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:10px 0 14px}
+.tstats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:10px 0 14px}
 .tstat{background:#f0f7ff;border:3px solid #cfe6ff;border-radius:16px;padding:10px;text-align:center;color:#1d2b4f}
 .tstat b{display:block;font-size:30px;line-height:1.1}.tstat small{font-size:13px;opacity:.75}
 @media (max-width:640px){.tstats{grid-template-columns:repeat(2,1fr)}}
