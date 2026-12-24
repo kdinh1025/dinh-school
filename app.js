@@ -493,7 +493,15 @@ async function loadAden() {
 }
 
 /* ---------- Today's 5: a fixed daily plan of different activities ---------- */
-const PLAN_N = 5;
+const PLAN_MATH = 5, PLAN_EN = 2, PLAN_N = PLAN_MATH + PLAN_EN;   // daily missions: 5 math + 2 English & Reading
+// spread the English missions out between the math ones: M M E M M E M
+const spreadPlan = (math, en) => { const out = [], gap = Math.ceil((math.length + 1) / (en.length + 1)); let m = 0;
+  while (m < math.length || en.length) { for (let k = 0; k < gap && m < math.length; k++) out.push(math[m++]); if (en.length) out.push(en.shift()); } return out; };
+// a plan saved earlier with fewer missions (before the daily count changed) gets topped up, keeping what's already there
+const topUp = (steps, fresh, isEn) => { const out = [...steps];
+  const need = [[false, PLAN_MATH], [true, PLAN_EN]];
+  need.forEach(([en, n]) => { let have = out.filter(id => isEn(id) === en).length; fresh.filter(id => isEn(id) === en && !out.includes(id)).forEach(id => { if (have < n) { out.push(id); have++; } }); });
+  return out; };
 const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 function buildPlan(pr, start, n = PLAN_N) {
   const P = Object.fromEntries(pr.map(p => [p.skill_id, p])), pick = [];
@@ -524,11 +532,10 @@ function buildEnPlan(pr, start, n) {
   ready.forEach(a => add(a.id));
   return pick;
 }
-// Daily missions mix subjects: 3 math + 2 English (alternating)
+// Daily missions mix subjects: 5 math + 2 English, spread out
 function buildMixedPlan(pr, start) {
-  const en = EN.some(a => a.built) ? buildEnPlan(pr, start, 2) : [], math = buildPlan(pr, start, PLAN_N - en.length), out = [];
-  while (math.length || en.length) { if (math.length) out.push(math.shift()); if (en.length) out.push(en.shift()); }
-  return out;
+  const en = EN.some(a => a.built) ? buildEnPlan(pr, start, PLAN_EN) : [], math = buildPlan(pr, start, PLAN_N - en.length);
+  return spreadPlan(math, en);
 }
 async function todayPlan() {
   const child = S.kids.aden; if (!child) return [];
@@ -540,6 +547,10 @@ async function todayPlan() {
     steps = buildMixedPlan(pr || [], start);
     await sb.from('daily_plans').upsert({ child_id: child.id, plan_date: key, steps }, { onConflict: 'child_id,plan_date', ignoreDuplicates: true });
     const again = (await read())?.steps; if (Array.isArray(again) && again.length) steps = again;  // another device may have made it first
+  } else if (steps.length < PLAN_N) {
+    const { data: pr } = await sb.from('skill_progress').select('skill_id,stage,updated_at').eq('child_id', child.id).like('skill_id', 'A.%');
+    steps = topUp(steps, buildMixedPlan(pr || [], start), id => id.startsWith('A.EN'));
+    await sb.from('daily_plans').update({ steps }).eq('child_id', child.id).eq('plan_date', key);
   }
   const { data: sc } = await sb.from('session_scores').select('skill_id').eq('child_id', child.id).gte('created_at', start.toISOString());
   const done = new Set((sc || []).map(r => r.skill_id));
@@ -1131,9 +1142,8 @@ $('opts').addEventListener('click', e => {
 /* ---------- Chloe's classroom: missions, completed today, progress, stars ---------- */
 // Chloe's missions mix subjects: 3 math + 2 English, alternating
 function cBuildPlan(pr, start) {
-  const m = cBuildFor(pr, start, CGAMES, CTOPICS, courseOfC, 3), e = cBuildFor(pr, start, CEGAMES, CETOPICS, courseOfCE, 2), out = [];
-  while (m.length || e.length) { if (m.length) out.push(m.shift()); if (e.length) out.push(e.shift()); }
-  return out;
+  const m = cBuildFor(pr, start, CGAMES, CTOPICS, courseOfC, PLAN_MATH), e = cBuildFor(pr, start, CEGAMES, CETOPICS, courseOfCE, PLAN_EN);
+  return spreadPlan(m, e);
 }
 function cBuildFor(pr, start, CGAMES, CTOPICS, courseOfC, N) {
   const P = Object.fromEntries(pr.map(p => [p.skill_id, p])), pick = [];
@@ -1159,6 +1169,10 @@ async function cTodayPlan() {
     steps = cBuildPlan(pr || [], start);
     await sb.from('daily_plans').upsert({ child_id: child.id, plan_date: key, steps }, { onConflict: 'child_id,plan_date', ignoreDuplicates: true });
     const again = (await read())?.steps; if (Array.isArray(again) && again.length) steps = again;
+  } else if (steps.length < PLAN_N) {
+    const { data: pr } = await sb.from('skill_progress').select('skill_id,stage,updated_at').eq('child_id', child.id).like('skill_id', 'C.%');
+    steps = topUp(steps, cBuildPlan(pr || [], start), id => id.startsWith('C.EN'));
+    await sb.from('daily_plans').update({ steps }).eq('child_id', child.id).eq('plan_date', key);
   }
   const { data: sc } = await sb.from('session_scores').select('skill_id').eq('child_id', child.id).gte('created_at', start.toISOString());
   const done = new Set((sc || []).map(r => r.skill_id));
