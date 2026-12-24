@@ -100,6 +100,28 @@ function drumroll(start, dur, vol = 0.12) {
   f.type = 'bandpass'; f.frequency.value = 1400; f.Q.value = 0.7; g.gain.value = vol;
   src.buffer = buf; src.connect(f).connect(g).connect(sfxOut); src.start(t);
 }
+// cymbal crash: bright noise that rings out
+function crash(start, dur, vol = 0.18) {
+  const len = Math.floor(actx.sampleRate * dur), buf = actx.createBuffer(1, len, actx.sampleRate), d = buf.getChannelData(0);
+  for (let k = 0; k < len; k++) d[k] = (Math.random() * 2 - 1) * Math.exp(-4.2 * k / len);
+  const src = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain(), t = actx.currentTime + start;
+  f.type = 'highpass'; f.frequency.value = 4500; g.gain.value = vol; src.buffer = buf; src.connect(f).connect(g).connect(sfxOut); src.start(t);
+}
+// deep timpani boom
+function boom(start, vol = 0.4) {
+  const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + start;
+  o.type = 'sine'; o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.5);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
+  o.connect(g).connect(sfxOut); o.start(t); o.stop(t + 1);
+}
+// firework: a whistle shooting up, a pop, then crackles
+function firework(start, vol = 0.07) {
+  tone(700 + Math.random() * 200, start, 0.42, 'sine', vol * 0.8, 2600 + Math.random() * 600, 0.05);
+  const len = Math.floor(actx.sampleRate * 0.25), buf = actx.createBuffer(1, len, actx.sampleRate), d = buf.getChannelData(0);
+  for (let k = 0; k < len; k++) d[k] = (Math.random() * 2 - 1) * Math.exp(-12 * k / len);
+  const src = actx.createBufferSource(), g = actx.createGain(); g.gain.value = vol * 2.2; src.buffer = buf; src.connect(g).connect(sfxOut); src.start(actx.currentTime + start + 0.42);
+  for (let k = 0; k < 7; k++) tone(2200 + Math.random() * 2500, start + 0.5 + k * 0.05 + Math.random() * 0.05, 0.08, 'square', vol * 0.25);
+}
 const sparkle = (start, n, vol = 0.07) => { for (let k = 0; k < n; k++) tone(1800 + Math.random() * 2200, start + k * 0.07 + Math.random() * 0.04, 0.25, 'sine', vol); };
 // Returns how long the sound lasts (seconds), so speech can wait for it.
 function sfx(kind) {
@@ -125,18 +147,27 @@ function sfx(kind) {
       [523.3, 659.3, 784, 1046.5].forEach((f, k) => tone(f, k * 0.1, 0.25, 'triangle', 0.16));
       tone(1318.5, 0.42, 0.55, 'triangle', 0.15); sparkle(0.45, 5); return 1.2;
     }
-    if (kind === 'lvl2') {   // Master: trumpet fanfare
-      horn(523.3, 0, 0.14); horn(523.3, 0.16, 0.14); horn(523.3, 0.32, 0.14); horn(698.5, 0.5, 0.45);
-      horn(659.3, 0.98, 0.2); horn(784, 1.2, 0.9); horn(523.3, 1.2, 0.9, 0.06); horn(659.3, 1.2, 0.9, 0.05);
-      sparkle(1.25, 8); return 2.3;
+    if (kind === 'lvl2') {   // Master: one bright trumpet call ending on a happy chord (no drums: that's saved for Genius)
+      horn(784, 0, 0.13, 0.08); horn(784, 0.15, 0.13, 0.08); horn(1046.5, 0.32, 0.4, 0.085);
+      horn(880, 0.78, 0.13, 0.08); horn(1174.7, 0.95, 0.9, 0.085);
+      [587.3, 740, 880].forEach(f => horn(f, 0.95, 0.9, 0.035)); tone(293.7, 0.95, 0.9, 'triangle', 0.1);
+      tone(1760, 0.98, 0.6, 'triangle', 0.07); sparkle(1.0, 8, 0.06); return 2.0;
     }
-    if (kind === 'lvl3') {   // Genius: drumroll, big rising fanfare, full chord, shimmering sparkles
-      drumroll(0, 1.1);
-      [392, 523.3, 659.3, 784].forEach((f, k) => horn(f, 1.1 + k * 0.12, 0.2, 0.08));
-      [523.3, 659.3, 784, 1046.5].forEach(f => horn(f, 1.62, 1.6, 0.06));
-      tone(261.6, 1.62, 1.7, 'triangle', 0.18); tone(2093, 1.62, 1.2, 'sine', 0.05);
-      sparkle(1.7, 18, 0.06); tone(1568, 2.6, 0.6, 'triangle', 0.1); tone(2093, 2.75, 0.8, 'triangle', 0.08);
-      return 3.4;
+    if (kind === 'lvl3') {   // Genius: GRAND FINALE: building drumroll, crash + boom, climbing fanfare, key change, fireworks
+      drumroll(0, 1.4, 0.16);
+      crash(1.4, 2.2, 0.2); boom(1.4, 0.5);
+      // fanfare climbs: C major, then up a step to D major for the big finish
+      [[523.3, 0], [659.3, 0.14], [784, 0.28], [1046.5, 0.42]].forEach(([f, t]) => horn(f, 1.4 + t, 0.18, 0.085));
+      [261.6, 523.3, 659.3, 784, 1046.5].forEach(f => horn(f, 1.98, 0.9, 0.05));
+      tone(130.8, 1.98, 0.9, 'triangle', 0.16);
+      [[587.3, 0], [740, 0.12], [880, 0.24]].forEach(([f, t]) => horn(f, 2.95 + t, 0.16, 0.09));
+      boom(3.32, 0.45); crash(3.32, 2.6, 0.17);
+      [293.7, 587.3, 740, 880, 1174.7].forEach(f => horn(f, 3.32, 1.9, 0.055));
+      tone(146.8, 3.32, 2.0, 'triangle', 0.18); tone(2349.3, 3.4, 1.6, 'sine', 0.05);
+      firework(3.6, 0.08); firework(4.05, 0.07); firework(4.45, 0.08); firework(4.8, 0.06);
+      sparkle(3.5, 24, 0.055);
+      tone(1760, 5.3, 1.1, 'sine', 0.09); tone(2349.3, 5.45, 1.3, 'sine', 0.08);   // final twinkle bell
+      return 6.4;
     }
   } catch (e) { /* audio not available */ }
   return 0;
