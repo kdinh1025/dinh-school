@@ -1,4 +1,5 @@
 import { GAMES as CGAMES, TOPICS as CTOPICS, gameById as cgameById, courseOfC } from './chlomath.js';
+import { EN, EN_TOPICS, enById, enCourse, enCheck } from './english.js';
 import { ART } from './art.js';
 import { CART } from './cart.js';
 import { SKILLS, PLACEMENT, CATEGORIES, byId, check, courseOf, levelFor as baseLevel, targetFor, LEVELS } from './mathgen.js';
@@ -8,6 +9,7 @@ const SUPABASE_KEY = 'sb_publishable_1P7n0sB-Ak1B0jlApU7HjA_NMpdRhOX';
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 const $ = id => document.getElementById(id);
+Object.assign(byId, enById);  // English activities use the same practice page, levels and scoreboard
 const PICV = 'e4c5d004';  // picture version: changes whenever a picture changes, so browsers fetch the new one
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -174,12 +176,12 @@ function fillVoices() {
 const S = { session: null, family: null, kids: {}, parentOK: false, kidOK: {}, pendingView: 'aden', targets: {}, badges: {}, cbadges: {} };
 
 /* ---------- routing ---------- */
-const names = { home: 'Home', aden: "Aden's Academy", math: 'Mathematics', lesson: 'Borrowing from the tens', progress: 'My skills', explore: 'Daily Exploration',
+const names = { eng: 'English & Reading', home: 'Home', aden: "Aden's Academy", math: 'Mathematics', lesson: 'Borrowing from the tens', progress: 'My skills', explore: 'Daily Exploration',
   chloe: "Chloe's Academy", cact: 'Letters', cmath: 'Math', cgame: 'Math game', viet: 'Tiếng Việt', family: 'Family Lab', pin: 'Grown-ups', parent: 'Parent Center',
   report: 'Tutor summaries', settings: 'Settings', scores: 'Scores', kpin: 'Secret number', login: 'Sign in', setup: 'Setup' };
-const parentOf = { aden: 'home', math: 'aden', lesson: 'math', progress: 'aden', explore: 'aden', chloe: 'home', cact: 'chloe', cmath: 'chloe', cgame: 'cmath', ccount: 'chloe', viet: 'chloe',
+const parentOf = { eng: 'aden', aden: 'home', math: 'aden', lesson: 'math', progress: 'aden', explore: 'aden', chloe: 'home', cact: 'chloe', cmath: 'chloe', cgame: 'cmath', ccount: 'chloe', viet: 'chloe',
   family: 'home', pin: 'home', parent: 'home', report: 'parent', settings: 'parent', scores: 'parent', kpin: 'home' };
-const kidOf = { aden: 'aden', math: 'aden', lesson: 'aden', progress: 'aden', explore: 'aden', chloe: 'chloe', cact: 'chloe', cmath: 'chloe', cgame: 'chloe', ccount: 'chloe', viet: 'chloe' };
+const kidOf = { eng: 'aden', aden: 'aden', math: 'aden', lesson: 'aden', progress: 'aden', explore: 'aden', chloe: 'chloe', cact: 'chloe', cmath: 'chloe', cgame: 'chloe', ccount: 'chloe', viet: 'chloe' };
 const parentViews = ['parent', 'report', 'settings', 'scores'];
 
 function show(v) {
@@ -191,11 +193,12 @@ function show(v) {
     if (parentViews.includes(v) && !S.parentOK) v = 'pin';
     if (v === 'kpin') v = 'home';
   }
+  if (v === 'lesson') parentOf.lesson = String(S.lessonSkill || '').startsWith('A.EN') && S.lessonMode !== 'placement' ? 'eng' : 'math';
   document.querySelectorAll('.view').forEach(e => e.classList.toggle('on', e.id === v));
   const chain = []; let c = v; while (c) { chain.unshift(c); c = parentOf[c]; }
   $('crumbs').innerHTML = (v === 'login' || v === 'setup') ? '' : chain.map((k, i) => i < chain.length - 1 ? `<button data-go="${k}">${names[k]}</button> ›` : `<span>${names[k]}</span>`).join(' ');
   const start = { kpin: startKpin, pin: resetPin, lesson: startLesson, viet: startViet, cact: startLetters, ccount: () => go('cmath'), cmath: loadCMath, cgame: startCGame, aden: loadAden, chloe: loadChloe, progress: loadProgress,
-    math: loadMath, parent: loadParent, scores: loadScores, report: loadReport, settings: loadSettings, explore: startExplore };
+    eng: loadEng, math: loadMath, parent: loadParent, scores: loadScores, report: loadReport, settings: loadSettings, explore: startExplore };
   if (start[v]) start[v]();
   window.scrollTo(0, 0);
 }
@@ -360,10 +363,10 @@ async function loadAden() {
 /* ---------- Today's 5: a fixed daily plan of different activities ---------- */
 const PLAN_N = 5;
 const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-function buildPlan(pr, start) {
+function buildPlan(pr, start, n = PLAN_N) {
   const P = Object.fromEntries(pr.map(p => [p.skill_id, p])), pick = [];
   const stage = id => (P[id] ? P[id].stage : 1), earlier = id => P[id] && new Date(P[id].updated_at) < start;
-  const add = id => { if (pick.length < PLAN_N && !pick.includes(id)) pick.push(id); };
+  const add = id => { if (pick.length < n && !pick.includes(id)) pick.push(id); };
   // 1. Review: started on an earlier day but not yet Practicing, so a 2nd day moves it up (max 2)
   SKILLS.filter(sk => P[sk.id] && stage(sk.id) < 4 && earlier(sk.id)).slice(0, 2).forEach(sk => add(sk.id));
   // 2. New: the next unfinished activity in each category, easiest grade first, one per category for variety
@@ -377,14 +380,30 @@ function buildPlan(pr, start) {
   SKILLS.forEach(sk => add(sk.id));
   return pick;
 }
+// English part of the daily missions: second-day reviews first, then the next ready activity in each topic
+function buildEnPlan(pr, start, n) {
+  const P = Object.fromEntries(pr.map(p => [p.skill_id, p])), pick = [], ready = EN.filter(a => a.built);
+  const stage = id => (P[id] ? P[id].stage : 1), earlier = id => P[id] && new Date(P[id].updated_at) < start;
+  const add = id => { if (pick.length < n && !pick.includes(id)) pick.push(id); };
+  ready.filter(a => P[a.id] && stage(a.id) < 4 && earlier(a.id)).forEach(a => add(a.id));
+  ready.filter(a => stage(a.id) < 4).sort((a, b) => a.grade - b.grade || EN.indexOf(a) - EN.indexOf(b)).forEach(a => add(a.id));
+  ready.forEach(a => add(a.id));
+  return pick;
+}
+// Daily missions mix subjects: 3 math + 2 English (alternating)
+function buildMixedPlan(pr, start) {
+  const en = EN.some(a => a.built) ? buildEnPlan(pr, start, 2) : [], math = buildPlan(pr, start, PLAN_N - en.length), out = [];
+  while (math.length || en.length) { if (math.length) out.push(math.shift()); if (en.length) out.push(en.shift()); }
+  return out;
+}
 async function todayPlan() {
   const child = S.kids.aden; if (!child) return [];
   const key = dayKey(), start = new Date(); start.setHours(0, 0, 0, 0);
   const read = async () => (await sb.from('daily_plans').select('steps').eq('child_id', child.id).eq('plan_date', key).maybeSingle()).data;
   let steps = (await read())?.steps;
   if (!Array.isArray(steps) || !steps.length) {
-    const { data: pr } = await sb.from('skill_progress').select('skill_id,stage,updated_at').eq('child_id', child.id).like('skill_id', 'A.MA.%');
-    steps = buildPlan(pr || [], start);
+    const { data: pr } = await sb.from('skill_progress').select('skill_id,stage,updated_at').eq('child_id', child.id).like('skill_id', 'A.%');
+    steps = buildMixedPlan(pr || [], start);
     await sb.from('daily_plans').upsert({ child_id: child.id, plan_date: key, steps }, { onConflict: 'child_id,plan_date', ignoreDuplicates: true });
     const again = (await read())?.steps; if (Array.isArray(again) && again.length) steps = again;  // another device may have made it first
   }
@@ -445,6 +464,7 @@ $('tbody').addEventListener('click', e => { const b = e.target.closest('[data-sk
 /* ---------- subject template wiring ---------- */
 function stageMoved(view) {
   if (view === 'math') { $('mboard').appendChild($('mtopics')); setMathTitle(); }
+  if (view === 'eng') { $('eboard').appendChild($('etopics')); setEngTitle(); }
   if (view === 'cmath') { $('cmsboard').appendChild($('cmbody')); setCMathTitle(); }
 }
 function setMathTitle() {
@@ -457,6 +477,37 @@ function setCMathTitle() {
 }
 $('cmsback').onclick = () => { if (cmTopic) { cmTopic = null; drawCMath(); $('cmsboard').scrollTop = 0; } else go('chloe'); };
 $('mback').onclick = () => { if (mathCat) { mathCat = null; loadMath(); } else go('aden'); };
+
+/* ---------- English & Reading page (Aden) ---------- */
+let engTopic = null;
+function setEngTitle() {
+  const t = engTopic ? EN_TOPICS.find(x => x.id === engTopic)?.name || 'English & Reading' : 'English & Reading', el = $('etitle');
+  el.textContent = t; el.classList.toggle('long', t.length > 13 && t.length <= 19); el.classList.toggle('xlong', t.length > 19);
+}
+async function loadEng() {
+  setEngTitle();
+  const [{ data: pr }, { data: sc }] = await Promise.all([
+    sb.from('skill_progress').select('skill_id,stage').eq('child_id', S.kids.aden.id).like('skill_id', 'A.EN.%'),
+    sb.from('session_scores').select('skill_id,correct,answered').eq('child_id', S.kids.aden.id).like('skill_id', 'A.EN.%')]);
+  const pm = Object.fromEntries((pr || []).map(p => [p.skill_id, p.stage]));
+  const rowsBy = {}; (sc || []).forEach(r => (rowsBy[r.skill_id] ||= []).push(r));
+  if (!engTopic) {
+    $('etopics').innerHTML = `<div class="cats four">${EN_TOPICS.map(t => { const list = enCourse(t.id), built = list.filter(a => a.built), done = list.filter(a => (pm[a.id] || 1) >= 5).length, started = list.filter(a => (pm[a.id] || 1) >= 3).length;
+      return `<button class="cat" data-etopic="${t.id}" style="background:${t.color}"><span class="sym">${t.icon}</span><b>${esc(t.name)}</b><small>${esc(t.sub)} · ${list.length} activities${built.length < list.length ? ` · ${built.length} ready` : ''}</small><small>${started} started · ${done} mastered</small><span class="cbar"><i style="width:${list.length ? done / list.length * 100 : 0}%"></i></span></button>`; }).join('')}</div>`;
+  } else {
+    $('etopics').innerHTML = enCourse(engTopic).map((a, i) => {
+      if (!a.built) return `<button class="topic soon" data-soon="${esc(a.name)}"><span style="display:flex;align-items:center"><span class="step-n">${i + 1}</span><span><b>${esc(a.name)}</b><br><small>Grade ${a.grade}</small></span></span><span class="stage">Coming soon</span></button>`;
+      const st = pm[a.id] || 1, b = rowsBy[a.id] ? bestRow(rowsBy[a.id]) : null, lv = b ? levelFor(a, b.correct, b.answered) : null;
+      return `<button class="topic" data-eskill="${a.id}"><span style="display:flex;align-items:center"><span class="step-n">${i + 1}</span><span><b>${esc(a.name)}</b><span class="meth-s">${esc(a.trick.method)}</span><br><small>Grade ${a.grade}${b ? ` · best ${b.correct} 🏆` : ''}</small></span></span><span style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">${lv ? lvlBadge(lv) : ''}<span class="stage" style="background:${st === 5 ? '#80ed99' : st >= 3 ? '#ffd166' : '#e9ecf3'};color:#14213d">${STAGES[st]}</span></span></button>`;
+    }).join('');
+  }
+  if ($('eboard')) $('eboard').scrollTop = 0;
+}
+$('etopics').addEventListener('click', e => {
+  const t = e.target.closest('[data-etopic]'); if (t) { engTopic = t.dataset.etopic; loadEng(); return; }
+  const k = e.target.closest('[data-eskill]'); if (k) { S.lessonMode = 'lesson'; S.lessonSkill = k.dataset.eskill; go('lesson'); }
+});
+$('eback').onclick = () => { if (engTopic) { engTopic = null; loadEng(); } else go('aden'); };
 
 /* ---------- Math page ---------- */
 async function mathProgress() {
@@ -508,7 +559,10 @@ let lq = [], li = 0, hints = 0, lres = [], lconvo = {}, lmsgs = [], plc = null, 
 function startLesson() {
   li = 0; lres = []; lconvo = {}; lmsgs = []; checking = false; score = 0; roundOver = false; clearInterval(tTick);
   $('lagain').hidden = true;
-  $('chat').innerHTML = ''; bubble($('chat'), 'assistant', "Hi Aden! I'm your math tutor, and I'm an AI. Stuck? Ask me, and I'll give you a clue, not the answer.");
+  const isEn = String(S.lessonSkill || '').startsWith('A.EN') && S.lessonMode !== 'placement';
+  parentOf.lesson = isEn ? 'eng' : 'math';
+  $('ltutorh').textContent = isEn ? 'English tutor' : 'Math tutor'; $('tin').placeholder = `Ask the ${isEn ? 'English' : 'math'} tutor…`;
+  $('chat').innerHTML = ''; bubble($('chat'), 'assistant', `Hi Aden! I'm your ${isEn ? 'English' : 'math'} tutor, and I'm an AI. Stuck? Ask me, and I'll give you a clue, not the answer.`);
   if (S.lessonMode === 'placement') {
     plc = { idx: 0, fails: 0, passed: [], firstGap: null };
     names.lesson = 'Placement check';
@@ -525,7 +579,7 @@ function startLesson() {
   const cr = document.querySelector('#crumbs span'); if (cr) cr.textContent = names.lesson;
   drawL();
 }
-const levelFor = (sk, c, a) => baseLevel(sk, c, a, sk && S.targets[sk.id]);
+const levelFor = (sk, c, a) => baseLevel(sk, c, a, sk && (S.targets[sk.id] || sk.target));
 const lvlBadge = (l, big) => S.badges[l.name]
   ? `<span class="lvlpic${big ? ' big' : ''}" title="${l.name} level"><img src="${S.badges[l.name]}" alt="${l.name} level"><b style="color:${l.color}">${l.name}</b></span>`
   : `<span class="lvlb${big ? ' big' : ''}" style="background:${l.color}">${l.icon} ${l.name}</span>`;
@@ -610,13 +664,16 @@ function drawL() {
   $('ltag').textContent = `${plc ? 'Placement · ' : ''}Grade ${skill.grade} · ${skill.name}`;
   $('lcount').textContent = plc ? `Question ${li + 1} of ${lq.length}` : `${score} correct`;
   $('lprob').textContent = q.text; $('lprob').classList.toggle('long', q.text.length > 18); $('lpic').innerHTML = q.svg || '';
-  document.querySelector('#lpanel .ans').style.display = ''; $('lin').value = ''; $('lin').disabled = false; $('lcheck').disabled = false; $('lin').classList.remove('wrong', 'right'); $('lfb').className = 'lfb'; $('lmark').className = 'badge';
-  $('lin').setAttribute('inputmode', q.fraction || q.time || skill.signed ? 'text' : /\./.test(q.text) ? 'decimal' : 'numeric');
+  $('lsent').hidden = !q.sentence; $('lsent').textContent = q.sentence || '';
+  $('lch').hidden = !q.kind || q.kind === 'type'; $('lch').className = 'ech'; $('lch').innerHTML = '';
+  if (q.kind && q.kind !== 'type') drawKind(q);
+  document.querySelector('#lpanel .ans').style.display = q.kind && q.kind !== 'type' ? 'none' : ''; $('lin').value = ''; $('lin').disabled = false; $('lcheck').disabled = false; $('lin').classList.remove('wrong', 'right'); $('lfb').className = 'lfb'; $('lmark').className = 'badge';
+  $('lin').setAttribute('inputmode', q.kind === 'type' || q.fraction || q.time || skill.signed ? 'text' : /\./.test(q.text) ? 'decimal' : 'numeric');
   $('lin').placeholder = q.time ? '3:45' : q.fraction ? '7/6' : '';
   $('lfb').textContent = q.fraction ? 'Type your answer like 7/6.' : ''; $('lhb').style.display = 'none'; $('lhb').innerHTML = '';
   if (plc) $('lbar').innerHTML = lq.map((_, i) => `<i class="${i < li ? 'd' : i === li ? 'c' : ''}"></i>`).join('');
-  $('lhint').hidden = !!plc; $('lskip').hidden = !!plc; $('ltrickb').hidden = !!plc;
-  $('lin').focus();
+  $('lhint').hidden = !!plc; $('lskip').hidden = !!plc; $('ltrickb').hidden = !!plc; $('lskip2').hidden = !!plc || !q.kind || q.kind === 'type';
+  if (!q.kind || q.kind === 'type') $('lin').focus();
 }
 $('lhint').onclick = () => {
   if (roundOver) return;
@@ -624,7 +681,54 @@ $('lhint').onclick = () => {
   $('lhb').style.display = 'block'; $('lhb').innerHTML = `<b>Hint ${hints} of 3:</b> ${esc(q.hints[hints - 1])}`;
   if (q.blocks && hints === 2) $('lhb').insertAdjacentHTML('beforeend', `<div class="blocks"><div>${'<span class="ten"></span>'.repeat(q.blocks.tens)}</div><div>${'<span class="one"></span>'.repeat(q.blocks.ones)}</div></div>`);
 };
+function drawKind(q) {
+  const box = $('lch'), b = (v, html, cls = 'eopt') => `<button class="${cls}" data-v="${esc(v)}" type="button">${html}</button>`;
+  if (q.kind === 'choose') box.innerHTML = q.options.map(o => b(o, esc(o))).join('');
+  else if (q.kind === 'tap') { box.classList.add('words'); box.innerHTML = q.words.map((w, i) => b(i, esc(w))).join(''); }
+  else if (q.kind === 'sort') {
+    box.innerHTML = `<div class="esort"><button class="chip" draggable="true" type="button" aria-label="${esc(q.item)}">${esc(q.item)}</button><div class="bins">${q.bins.map(x => b(x, esc(x), 'bin')).join('')}</div></div>`;
+    const chip = box.querySelector('.chip');
+    chip.addEventListener('dragstart', e => { e.dataTransfer.setData('text/plain', q.item); });
+    box.querySelectorAll('.bin').forEach(bin => {
+      bin.addEventListener('dragover', e => { e.preventDefault(); bin.classList.add('over'); });
+      bin.addEventListener('dragleave', () => bin.classList.remove('over'));
+      bin.addEventListener('drop', e => { e.preventDefault(); bin.classList.remove('over'); answerKind(bin.dataset.v, bin); });
+    });
+    // touch: drag the chip with a finger and drop it on a box
+    let ghost = null;
+    chip.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') return; ghost = chip.cloneNode(true); Object.assign(ghost.style, { position: 'fixed', pointerEvents: 'none', zIndex: 50, left: e.clientX - 40 + 'px', top: e.clientY - 30 + 'px', opacity: .9 }); document.body.append(ghost); chip.setPointerCapture(e.pointerId); });
+    chip.addEventListener('pointermove', e => { if (!ghost) return; ghost.style.left = e.clientX - 40 + 'px'; ghost.style.top = e.clientY - 30 + 'px'; });
+    chip.addEventListener('pointerup', e => { if (!ghost) return; ghost.remove(); ghost = null; const t = document.elementFromPoint(e.clientX, e.clientY)?.closest('.bin'); if (t) answerKind(t.dataset.v, t); });
+  } else if (q.kind === 'order') {
+    const placed = [];
+    const draw = () => { box.innerHTML = `<div class="eorder"><div class="line">${placed.map((w, i) => b('p' + i, esc(w))).join('')}</div><div class="ech words">${q.pieces.map((w, i) => placed.includes(i + ':' + w) ? '' : b('o' + i, esc(w))).join('')}</div>${placed.length === q.pieces.length ? b('check', '✓ Check') : ''}</div>`; };
+    box.onclick = e => { const t = e.target.closest('button'); if (!t || checking || roundOver) return; const v = t.dataset.v;
+      if (v === 'check') return answerKind(placed.map(x => x.split(':').slice(1).join(':')).join(' '), t);
+      if (v[0] === 'o') { const i = +v.slice(1); placed.push(i + ':' + q.pieces[i]); } else placed.splice(+v.slice(1), 1); draw(); };
+    draw(); return;
+  }
+  box.onclick = e => { const t = e.target.closest('.eopt,.bin'); if (t) answerKind(t.dataset.v, t); };
+}
+function markKind(el, ok) { el.querySelectorAll('.cm-mk').forEach(x => x.remove()); const m = document.createElement('span'); m.className = 'cm-mk ' + (ok ? 'yes' : 'no'); m.textContent = ok ? '✓' : '✗'; el.append(m); el.classList.remove('yes', 'no'); void el.offsetWidth; el.classList.add(ok ? 'yes' : 'no'); }
+async function answerKind(v, el) {
+  if (checking || roundOver || li >= lq.length) return;
+  const { skill, q } = lq[li], res = enCheck(q, v), shown = q.kind === 'tap' ? q.words[v] : v;
+  checking = true; sfx(res.ok ? 'yes' : 'no'); if (el) markKind(el, res.ok);
+  if (plc) { checking = false; return; }
+  if (firstTry) recordAttempt('aden', skill.id, null, { text: q.text, sentence: q.sentence || (q.words || []).join(' ') || q.item }, String(shown), res.ok, hints, res.ok ? null : 'wrong');
+  firstTry = false;
+  $('lfb').className = 'lfb ' + (res.ok ? 'good' : 'bad');
+  if (res.ok) {
+    score++; lres.push(hints); $('lcount').textContent = `${score} correct`;
+    $('lfb').textContent = hints ? 'Correct! Nice persistence.' : 'Correct! ⭐';
+    setTimeout(() => { checking = false; if (!roundOver) nextQ(); }, 700);
+  } else {
+    checking = false; try { navigator.vibrate && navigator.vibrate(120); } catch (e) {}
+    $('lfb').textContent = '✗ Not quite. Try again, use a hint, ask the tutor, or skip.';
+  }
+}
 function nextQ() { const sk = lq[li].skill; lq.push({ skill: sk, q: sk.make() }); li++; drawL(); }
+$('lskip2').onclick = () => $('lskip').onclick();
 $('lskip').onclick = () => {
   if (roundOver || plc || checking) return;
   const { skill, q } = lq[li];
@@ -635,7 +739,7 @@ let checking = false;
 async function checkL() {
   if (checking || roundOver || li >= lq.length) return;
   const { skill, q } = lq[li]; const v = $('lin').value.trim(); if (!v) return;
-  const res = check(q, v);
+  const res = q.kind === 'type' ? enCheck(q, v) : check(q, v);
   if (res.unreadable) { $('lfb').textContent = q.fraction ? 'Type a fraction like 7/6.' : 'Type a number.'; return; }
   checking = true;
   if (plc) { flash(res.ok); await recordAttempt('aden', skill.id, null, { text: q.text }, v, res.ok, hints, res.ok ? null : 'wrong'); return placementStep(res.ok); }
@@ -663,7 +767,8 @@ function flash(ok) {
 async function endRound() {
   roundOver = true; clearInterval(tTick);
   const sk = lq[li].skill;
-  $('lin').disabled = true; $('lcheck').disabled = true; document.querySelector('#lpanel .ans').style.display = 'none'; $('lskip').hidden = true; $('lhint').hidden = true; $('ltrickb').hidden = true; $('lhb').style.display = 'none'; $('lpic').innerHTML = '';
+  $('lin').disabled = true; $('lcheck').disabled = true; document.querySelector('#lpanel .ans').style.display = 'none'; $('lskip').hidden = true; $('lskip2').hidden = true; $('lhint').hidden = true; $('ltrickb').hidden = true; $('lhb').style.display = 'none'; $('lpic').innerHTML = '';
+  $('lch').hidden = true; $('lsent').hidden = true;
   $('ltimer').textContent = "⏱ Time's up!"; $('ltimer').classList.remove('low');
   $('lprob').textContent = `${score} correct!`;
   const answered = lres.length;
@@ -724,10 +829,10 @@ $('tform').addEventListener('submit', e => { e.preventDefault(); const q = $('ti
 async function sendLessonQ(q) {
   const cur = lq[Math.min(li, lq.length - 1)];
   bubble($('chat'), 'user', q);
-  const ctx = cur ? `(Current problem: ${cur.q.text}. Skill: ${cur.skill.name}, grade ${cur.skill.grade}. Hints shown so far: ${hints}.${plc ? ' This is a placement check: do not help solve it, just encourage.' : ''})` : '';
+  const ctx = cur ? `(Current problem: ${cur.q.text}${cur.q.sentence ? ' — ' + cur.q.sentence : ''}${cur.q.words ? ' — ' + cur.q.words.join(' ') : ''}${cur.q.item ? ' — word: ' + cur.q.item : ''}. Skill: ${cur.skill.name}, grade ${cur.skill.grade}. Hints shown so far: ${hints}.${plc ? ' This is a placement check: do not help solve it, just encourage.' : ''})` : '';
   lmsgs.push({ role: 'user', content: `${ctx} ${q}` });
   const wait = bubble($('chat'), 'assistant', '…');
-  const reply = await askTutor('aden', 'math', lmsgs, lconvo);
+  const reply = await askTutor('aden', cur && cur.skill.id.startsWith('A.EN') ? 'english' : 'math', lmsgs, lconvo);
   wait.textContent = reply; lmsgs.push({ role: 'assistant', content: reply });
 }
 

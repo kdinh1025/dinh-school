@@ -125,7 +125,7 @@ h1,h2{line-height:1.08;margin:0}
       <div class="amissions" id="amissions" style="left:20.57%;top:31.11%;width:72.92%;height:7.69%"></div>
       <div class="adone" id="adone" style="left:20.57%;top:47.59%;width:72.92%;height:18.33%"></div>
       <button class="ahot asub" style="left:20.13%;top:68.89%;width:18.05%;height:12.59%" data-go="math" aria-label="Mathematics"></button>
-      <button class="ahot asub" style="left:38.93%;top:68.89%;width:18.07%;height:12.59%" data-soon="English & Reading" aria-label="English & Reading"></button>
+      <button class="ahot asub" style="left:38.93%;top:68.89%;width:18.07%;height:12.59%" data-go="eng" aria-label="English & Reading"></button>
       <button class="ahot asub" style="left:57.79%;top:68.89%;width:18.02%;height:12.59%" data-soon="Science" aria-label="Science"></button>
       <button class="ahot asub" style="left:76.61%;top:68.89%;width:18.10%;height:12.59%" data-soon="World" aria-label="World"></button>
       <button class="ahot asub" style="left:20.13%;top:82.64%;width:18.05%;height:12.27%" data-soon="Coding & Tech" aria-label="Coding & Tech"></button>
@@ -177,6 +177,20 @@ h1,h2{line-height:1.08;margin:0}
   <h1 style="font-size:clamp(28px,5vw,42px);font-weight:800;margin-top:12px">Mathematics</h1>
   <div class="topics" id="mtopics"></div>
 </div></main>
+
+<main class="view" id="eng">
+  <div class="sstage" data-template="subject" data-kid="aden" hidden>
+    <img class="sstagebg" alt="" aria-hidden="true">
+    <div class="sbox">
+      <img class="simg" alt="">
+      <button class="ahot ahome" style="left:1.95%;top:2.08%;width:5.73%;height:9.72%" data-go="home" aria-label="Home"></button>
+      <button class="ahot ahome" style="left:8.85%;top:2.08%;width:5.73%;height:9.72%" id="eback" aria-label="Back"></button>
+      <div class="stitle" id="etitle" style="left:33.59%;top:3.24%;width:33.07%;height:8.89%">English &amp; Reading</div>
+      <div class="sboard" id="eboard" style="left:15.29%;top:20.88%;width:78.85%;height:68.70%"></div>
+    </div>
+  </div>
+  <div class="wrap"><h1 style="font-size:clamp(28px,5vw,42px);font-weight:800;margin-top:12px">English &amp; Reading</h1><div class="topics" id="etopics"></div></div>
+</main>
 
 <!-- CHLOE -->
 <style>
@@ -350,15 +364,17 @@ h1,h2{line-height:1.08;margin:0}
       <div class="timer" id="ltimer" hidden></div>
       <div class="prob" id="lprob"></div>
       <div class="pic" id="lpic"></div>
+      <div class="esent" id="lsent" hidden></div>
+      <div class="ech" id="lch" hidden></div>
       <div class="ans"><span class="badge" id="lmark" aria-live="polite"></span><input id="lin" inputmode="numeric" aria-label="Your answer" autocomplete="off"><button class="go" id="lcheck">Check</button><button class="go" id="lskip" type="button" style="background:#e8eef8;box-shadow:0 4px 0 #c9d6ea" hidden>Skip</button></div>
       <div class="row" id="lagain" hidden style="justify-content:center;margin-top:14px;gap:10px;flex-wrap:wrap"><button class="go" id="lnextb" type="button" hidden style="background:#ff8a3d;color:#fff;box-shadow:0 4px 0 #c2571b"></button><button class="go" id="lagainb" type="button" style="background:#e8f0ff;box-shadow:0 4px 0 #b8c8ea">Play again</button></div>
-      <div class="hintrow" style="text-align:center;margin-top:12px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button class="go" id="lhint" style="background:#bfe3ff;box-shadow:0 4px 0 #7cc6ff">💡 Hint</button><button class="go" id="ltrickb" type="button" style="background:#ffe8a3;box-shadow:0 4px 0 #e0b84a">⚡ Trick</button></div>
+      <div class="hintrow" style="text-align:center;margin-top:12px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button class="go" id="lhint" style="background:#bfe3ff;box-shadow:0 4px 0 #7cc6ff">💡 Hint</button><button class="go" id="lskip2" type="button" hidden style="background:#eef2f8;box-shadow:0 4px 0 #c9d3e6">Skip ⏭</button><button class="go" id="ltrickb" type="button" style="background:#ffe8a3;box-shadow:0 4px 0 #e0b84a">⚡ Trick</button></div>
       <div class="hintbox" id="lhb"></div>
       <div class="lfb" id="lfb"></div>
       <div class="board" id="lboard" hidden></div>
     </section>
     <aside class="panel">
-      <h2>Math tutor</h2>
+      <h2 id="ltutorh">Math tutor</h2>
       <div class="chat" id="chat"></div>
       <div class="chips" id="chips"></div>
       <form class="tform" id="tform"><input id="tin" placeholder="Ask the math tutor…" aria-label="Ask the math tutor" autocomplete="off"><button class="go">Send</button></form>
@@ -906,6 +922,35 @@ body.aden-themed #lesson::before{background-image:linear-gradient(#ffffff40,#fff
 body.chloe-themed #cgame::before{background-image:linear-gradient(#ffffff40,#ffffff40),var(--chloe-bg)}
 body.aden-themed #lesson .lbar{background:#ffffffd9;border-radius:16px;padding:6px 10px}
 body.chloe-themed #cgame .cm-say,body.chloe-themed #cgame .fb{background:#ffffffd9;border-radius:18px;padding:6px 14px;display:inline-block}
+</style>
+<style>
+/* English answer styles on the practice page */
+.esent{font:600 clamp(20px,3vw,28px)/1.35 Figtree,sans-serif;text-align:center;background:#fff;border-radius:16px;padding:12px 16px;margin:6px auto 4px;max-width:680px;color:#1d2b4f;box-shadow:0 3px 0 #0001}
+.ech{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin:14px 0 6px}
+.ech .eopt{position:relative;border:0;border-radius:16px;background:#fff;color:#1d2b4f;font:700 clamp(18px,2.6vw,24px) Figtree,sans-serif;padding:14px 22px;min-width:110px;box-shadow:0 4px 0 #b8c8ea;cursor:pointer;transition:transform .08s}
+.ech .eopt:hover{transform:translateY(-2px)}
+.ech .eopt.yes{background:#d3f9d8;box-shadow:0 4px 0 #2dc653}
+.ech .eopt.no{background:#ffd6d6;box-shadow:0 4px 0 #e63946;animation:shake .4s}
+.ech .eopt .cm-mk{width:40px;height:40px;font-size:26px;right:-12px;top:-12px}
+.ech.words{gap:8px}
+.ech.words .eopt{min-width:0;padding:10px 14px;font-size:clamp(20px,3vw,30px);box-shadow:0 3px 0 #d5def0}
+.esort{display:flex;flex-direction:column;align-items:center;gap:16px;width:100%}
+.esort .chip{border:0;border-radius:14px;background:#ffd166;color:#1d2b4f;font:800 clamp(22px,3.4vw,32px) Figtree,sans-serif;padding:12px 26px;cursor:grab;box-shadow:0 4px 0 #e0a800;touch-action:none}
+.esort .bins{display:grid;grid-template-columns:repeat(3,minmax(120px,1fr));gap:12px;width:100%;max-width:640px}
+.esort .bin{position:relative;border:3px dashed #9ab0d6;border-radius:18px;background:#f4f8ff;color:#1d2b4f;font:800 clamp(16px,2.2vw,20px) Figtree,sans-serif;min-height:96px;cursor:pointer}
+.esort .bin.over{background:#e3eeff;border-color:#3a86ff}
+.esort .bin.yes{background:#d3f9d8;border-color:#2dc653;border-style:solid}.esort .bin.no{background:#ffd6d6;border-color:#e63946;animation:shake .4s}
+.eorder{display:flex;flex-direction:column;align-items:center;gap:12px;width:100%}
+.eorder .line{min-height:58px;width:100%;max-width:680px;border-bottom:3px solid #9ab0d6;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:6px}
+</style>
+<style>
+.sboard .cats.four{grid-template-columns:repeat(4,1fr)}
+.sboard .cats.four .cat{height:16.6cqw}
+.sboard .cats.four .cat .sym{width:4.4cqw;height:4.4cqw;font-size:2.6cqw}
+.sboard .cats.four .cat b{font-size:max(12px,1.45cqw)}
+.sboard .cats.four .cat small{font-size:max(10px,.9cqw)}
+.topic.soon{opacity:.55;filter:saturate(.4)}
+.topic.soon .stage{background:#e9ecf3;color:#5b6b8c}
 </style>
 <!-- SOON DIALOG -->
 <style>
