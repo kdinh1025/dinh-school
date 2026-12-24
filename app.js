@@ -447,8 +447,7 @@ async function loadMath() {
   const rowsBy = {}; (sc || []).forEach(r => (rowsBy[r.skill_id] ||= []).push(r));
   const best = {}, lvl = {}; Object.entries(rowsBy).forEach(([k, rs]) => { const b = bestRow(rs); best[k] = b.correct; lvl[k] = levelFor(byId[k], b.correct, b.answered); });
   const pn = planNext(plan), next = pn ? pn.sk : nextSkill(pm), placed = Object.keys(pm).length > 0;
-  const head = `<button class="topic" data-placement="1" style="border-color:#ffd166"><span><b>${placed ? 'Retake the placement check' : 'Start with the placement check'}</b><br><small>About 10 minutes. Finds your starting level.</small></span><span class="stage" style="background:#ffd166;color:#14213d">Placement</span></button>
-    <button class="topic" data-skill="${next.id}" style="border-color:#ff8a3d"><span><b>Next up: ${esc(next.name)}</b><br><small>${pn ? `Missions: ${plan.filter(p => p.done).length} of ${plan.length} done · ` : ''}${esc(CATEGORIES.find(c => c.id === next.cat).name)} · Grade ${next.grade}</small></span><span class="stage" style="background:#ff8a3d;color:#fff">Go</span></button>`;
+  const head = '';
   if (!mathCat) {
     $('mtopics').innerHTML = head + `<div class="cats">${CATEGORIES.map(c => {
       const list = courseOf(c.id), done = list.filter(s => (pm[s.id] || 1) >= 5).length, prac = list.filter(s => (pm[s.id] || 1) >= 3).length;
