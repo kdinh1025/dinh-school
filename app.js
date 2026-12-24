@@ -332,9 +332,9 @@ async function askTutor(kid, subject, messages, convo) {
 function bubble(box, who, text) { const d = document.createElement('div'); d.className = 'msg ' + (who === 'user' ? 'k' : 't'); d.textContent = text; box.append(d); box.scrollTop = box.scrollHeight; return d; }
 
 /* ---------- Aden dashboard ---------- */
-const mission = [['Warm-up', 'Mental math', 0], ['Math', 'Next math lesson', 'math'], ['Reading', 'Read a book for 15 minutes', 0, 1], ['Explore', 'Ask a curiosity question', 'explore'], ['Game', 'Pattern Quest', 0]];
+const mission = [['Warm-up', 'Mental math', 0], ['Math', 'Next math lesson', 'math'], ['Reading', 'Read a book for 15 minutes', 0, 1], ['Explore', 'Ask a curiosity question', 'explore']];
 $('apath').innerHTML = mission.map(m => `<button class="step ${m[3] ? 'off' : ''}" ${m[2] ? `data-go="${m[2]}"` : `data-soon="${m[0]}: ${m[1]}"`}><small>${m[0]}${m[3] ? ' · offline' : ''}</small>${m[1]}</button>`).join('');
-const subs = [['', 'Mathematics', 'math', '#ff7b54'], ['', 'English & Reading', 0, '#4ea8ff'], ['', 'Science', 0, '#2ec4b6'], ['', 'World', 0, '#43aa8b'], ['', 'Coding & Tech', 0, '#7b61ff'], ['', 'Logic & Puzzles', 0, '#f15bb5'], ['', 'Creativity', 0, '#ff9f1c'], ['', 'Life Skills', 0, '#80b918'], ['', 'Tiếng Việt', 0, '#e63946'], ['', 'Daily Exploration', 'explore', '#3a86ff'], ['', 'My Projects', 0, '#fb8500'], ['', 'Game Arcade', 0, '#9b5de5']];
+const subs = [['', 'Mathematics', 'math', '#ff7b54'], ['', 'English & Reading', 0, '#4ea8ff'], ['', 'Science', 0, '#2ec4b6'], ['', 'World', 0, '#43aa8b'], ['', 'Coding & Tech', 0, '#7b61ff'], ['', 'Logic & Puzzles', 0, '#f15bb5'], ['', 'Life Skills', 0, '#80b918'], ['', 'Daily Exploration', 'explore', '#3a86ff']];
 $('asubs').innerHTML = subs.map(s => `<button class="sub" style="background:${s[3]}" ${s[2] ? `data-go="${s[2]}"` : `data-soon="${s[1]}"`}><svg class="art" viewBox="0 0 100 100" aria-hidden="true" font-family="Figtree,sans-serif">${ART[s[1]]}</svg><span>${s[1]}</span><div class="p"><b style="width:0%"></b></div></button>`).join('');
 async function loadAden() {
   const child = S.kids.aden; if (!child) return;
