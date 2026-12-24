@@ -193,7 +193,7 @@ function show(v) {
   document.querySelectorAll('.view').forEach(e => e.classList.toggle('on', e.id === v));
   const chain = []; let c = v; while (c) { chain.unshift(c); c = parentOf[c]; }
   $('crumbs').innerHTML = (v === 'login' || v === 'setup') ? '' : chain.map((k, i) => i < chain.length - 1 ? `<button data-go="${k}">${names[k]}</button> ›` : `<span>${names[k]}</span>`).join(' ');
-  const start = { kpin: startKpin, pin: resetPin, lesson: startLesson, viet: startViet, cact: startLetters, ccount: () => go('cmath'), cmath: loadCMath, cgame: startCGame, aden: loadAden, progress: loadProgress,
+  const start = { kpin: startKpin, pin: resetPin, lesson: startLesson, viet: startViet, cact: startLetters, ccount: () => go('cmath'), cmath: loadCMath, cgame: startCGame, aden: loadAden, chloe: loadChloe, progress: loadProgress,
     math: loadMath, parent: loadParent, scores: loadScores, report: loadReport, settings: loadSettings, explore: startExplore };
   if (start[v]) start[v]();
   window.scrollTo(0, 0);
@@ -532,6 +532,10 @@ async function loadBadges() {
         const img = st.querySelector('.simg'); img.onload = () => { st.querySelector('.sstagebg').src = url; st.hidden = false; st.parentElement.classList.add('staged'); stageMoved(st.parentElement.id); }; img.src = url;
       });
     }).catch(() => {});
+    fetch(`/api/badge?kid=chloe&level=${hd ? 'classroomhd' : 'classroom'}`, { headers: { Authorization: 'Bearer ' + session.access_token } }).then(async e => {
+      if (!e.ok) return; const url = URL.createObjectURL(await e.blob()), img = $('cstageimg');
+      img.onload = () => { $('cstagebg').src = url; $('cstage').hidden = false; $('chloe').classList.add('staged'); }; img.src = url;
+    }).catch(() => {});
     fetch(`/api/badge?kid=aden&level=${hd ? 'classroomhd' : 'classroom'}`, { headers: { Authorization: 'Bearer ' + session.access_token } }).then(async e => {
       if (!e.ok) return; const url = URL.createObjectURL(await e.blob()), img = $('astageimg');
       img.onload = () => { $('astagebg').src = url; $('astage').hidden = false; $('aden').classList.add('staged'); }; img.src = url;
@@ -774,6 +778,68 @@ $('opts').addEventListener('click', e => {
   } else { b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); $('fb').textContent = 'Try again 💛'; say(`That's ${b.dataset.l}. Let's find ${want}.`); }
 });
 
+/* ---------- Chloe's classroom: missions, completed today, progress, stars ---------- */
+function cBuildPlan(pr, start) {
+  const P = Object.fromEntries(pr.map(p => [p.skill_id, p])), pick = [];
+  const stage = id => (P[id] ? P[id].stage : 1), earlier = id => P[id] && new Date(P[id].updated_at) < start;
+  const add = id => { if (pick.length < PLAN_N && !pick.includes(id)) pick.push(id); };
+  CGAMES.filter(g => P[g.id] && stage(g.id) < 4 && earlier(g.id)).slice(0, 2).forEach(g => add(g.id));
+  const used = new Set(pick.map(id => cgameById(id).cat));
+  const open = CGAMES.filter(g => stage(g.id) < 4), near = open.length ? open[0].seq + 8 : 99;  // stay close to where she is
+  CTOPICS.map(t => courseOfC(t.id).find(g => stage(g.id) < 4 && !pick.includes(g.id))).filter(g => g && g.seq <= near)
+    .sort((a, b) => a.seq - b.seq).forEach(g => { if (!used.has(g.cat)) { add(g.id); used.add(g.cat); } });
+  CGAMES.filter(g => stage(g.id) < 4).forEach(g => add(g.id));
+  CGAMES.filter(g => stage(g.id) === 4 && earlier(g.id)).forEach(g => add(g.id));
+  CGAMES.forEach(g => add(g.id));
+  return pick;
+}
+async function cTodayPlan() {
+  const child = S.kids.chloe; if (!child) return [];
+  const key = dayKey(), start = new Date(); start.setHours(0, 0, 0, 0);
+  const read = async () => (await sb.from('daily_plans').select('steps').eq('child_id', child.id).eq('plan_date', key).maybeSingle()).data;
+  let steps = (await read())?.steps;
+  if (!Array.isArray(steps) || !steps.length) {
+    const { data: pr } = await sb.from('skill_progress').select('skill_id,stage,updated_at').eq('child_id', child.id).like('skill_id', 'C.NU.%');
+    steps = cBuildPlan(pr || [], start);
+    await sb.from('daily_plans').upsert({ child_id: child.id, plan_date: key, steps }, { onConflict: 'child_id,plan_date', ignoreDuplicates: true });
+    const again = (await read())?.steps; if (Array.isArray(again) && again.length) steps = again;
+  }
+  const { data: sc } = await sb.from('session_scores').select('skill_id').eq('child_id', child.id).gte('created_at', start.toISOString());
+  const done = new Set((sc || []).map(r => r.skill_id));
+  return steps.filter(id => cgameById(id)).map(id => ({ g: cgameById(id), done: done.has(id) }));
+}
+async function loadChloe() {
+  const child = S.kids.chloe; if (!child) return;
+  const start = new Date(); start.setHours(0, 0, 0, 0);
+  const week = new Date(); week.setDate(week.getDate() - 7);
+  const [{ data: rw }, plan, { data: sc }] = await Promise.all([
+    sb.from('rewards').select('id').eq('child_id', child.id).gte('created_at', week.toISOString()),
+    cTodayPlan(),
+    sb.from('session_scores').select('id,skill_id,correct,answered,created_at').eq('child_id', child.id).like('skill_id', 'C.NU.%').order('created_at', { ascending: true }).limit(1000)]);
+  $('cstarn').textContent = (rw || []).length;
+  const n = plan.filter(p => p.done).length, nx = plan.find(p => !p.done);
+  $('cprogfill').style.width = plan.length ? (n / plan.length * 100) + '%' : '0%';
+  $('cprogtxt').textContent = plan.length ? (n === plan.length ? `All ${plan.length} missions done! 🎉` : `${n} of ${plan.length} missions done`) : '';
+  $('cmissions').innerHTML = plan.map((p, i) => `<button class="tpi${p.done ? ' done' : ''}${p === nx ? ' next' : ''}" data-game="${p.g.id}" data-say="${esc(p.g.name)}"><span class="ck">${p.done ? '✓' : i + 1}</span><span><b>${p.g.icon} ${esc(p.g.name)}</b></span></button>`).join('');
+  const bestSoFar = {}, rows = [];
+  for (const r of sc || []) {
+    const g = cgameById(r.skill_id); if (!g) continue;
+    const prev = bestSoFar[r.skill_id], lv = cLevel(g, r.correct, r.answered), prevLv = prev ? cLevel(g, prev.correct, prev.answered) : null;
+    if (new Date(r.created_at) >= start) rows.push({ r, g, lv, best: !prev || r.correct > prev.correct, up: prevLv && lv.idx > prevLv.idx, first: !prev });
+    if (!prev || r.correct > prev.correct || (r.correct === prev.correct && r.answered < prev.answered)) bestSoFar[r.skill_id] = r;
+  }
+  $('cdone').innerHTML = rows.length ? rows.reverse().map(x => `<div class="trow"><span class="tm">${new Date(x.r.created_at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</span>
+      <span class="nm"><b>${x.g.icon} ${esc(x.g.name)}${x.up ? '<span class="ttag up">⬆ Level up!</span>' : ''}${x.best && !x.first ? '<span class="ttag best">🏆 New best</span>' : ''}</b></span>
+      <span class="sc">${x.r.correct}<small style="font-size:.6em;font-weight:600;opacity:.6"> / ${x.r.answered}</small></span>${emojiBadge(x.lv)}</div>`).join('')
+    : '<div class="aempty">Nothing finished yet today.<br>Start Mission 1! 🦋</div>';
+}
+$('cmissions').addEventListener('click', e => { const b = e.target.closest('[data-game]'); if (b) { S.cGame = b.dataset.game; go('cgame'); } });
+$('cgnext').onclick = () => { const id = $('cgnext').dataset.game; if (!id) { go('chloe'); return; } S.cGame = id; startCGame(); };
+{ let hv = null; const box = $('cbox');
+  box.addEventListener('mouseover', e => { const h = e.target.closest('.ahot,.tpi'); if (h && h !== hv) sfx('hover'); hv = h; });
+  box.addEventListener('mouseleave', () => { hv = null; });
+  box.addEventListener('click', e => { if (e.target.closest('.ahot[data-go],.tpi')) sfx('open'); }, true); }
+
 /* ---------- Chloe math (same idea as Aden: topics, steps, tip card, 5-minute round, levels) ---------- */
 const cTarget = g => S.targets[g.id] || g.target;
 const cLevel = (g, c, a) => baseLevel(g, c, a, cTarget(g));
@@ -820,7 +886,7 @@ let cgG = null, cgQ = null, cgScore = 0, cgAnswered = 0, cgTries = 0, cgLock = f
 function startCGame() {
   cgG = cgameById(S.cGame) || cmNext(); clearInterval(cgTick); cgOver = true;
   names.cgame = cgG.name; const cr = document.querySelector('#crumbs span'); if (cr) cr.textContent = cgG.name;
-  $('cgtimer').hidden = true; $('cgplayarea').hidden = true; $('cgend').hidden = true; $('cgtip').hidden = false;
+  $('cgtimer').hidden = true; $('cgplayarea').hidden = true; $('cgend').hidden = true; $('cgtip').hidden = false; $('cgnext').hidden = true;
   $('cgtiptag').textContent = `${cgG.icon} ${cgG.name} · Trick of the day`;
   $('cgtiptitle').textContent = cgG.trick.title; $('cgtippic').innerHTML = cgG.trick.pic; $('cgtipsay').textContent = cgG.trick.say;
   loadCBoard();
@@ -880,6 +946,11 @@ async function endCGame() {
   const topLv = !oldLv || nowLv.idx > oldLv.idx ? nowLv : oldLv, up = oldLv && nowLv.idx > oldLv.idx;
   const { data: ins } = await sb.from('session_scores').insert({ child_id: S.kids.chloe.id, skill_id: cgG.id, correct: cgScore, answered: cgAnswered, seconds: ROUND }).select('id').single();
   loadCBoard(ins && ins.id);
+  $('cgnext').hidden = true;
+  cTodayPlan().then(plan => { const nx = plan.find(p => !p.done), b = $('cgnext'); b.hidden = false;
+    if (nx) { b.textContent = `▶ Next mission: ${nx.g.icon} ${nx.g.name}`; b.dataset.game = nx.g.id; b.dataset.say = `Next mission: ${nx.g.name}`; }
+    else { b.textContent = '🎉 All missions done!'; b.dataset.game = ''; b.dataset.say = 'All missions done!'; }
+  }).catch(() => {});
   $('cglevel').innerHTML = `<div class="lvlend">${up ? '<div class="lvlup">⬆️ Level up!</div>' : ''}${S.cbadges[topLv.name] ? emojiBadge(topLv, true) : `<span class="lvlb huge" style="background:${topLv.color}">${topLv.icon} ${topLv.name}</span>`}<small>${esc(nextText(topLv))}</small></div>`;
   $('cgbest').textContent = cgScore > best ? (prev.length ? `New best! Before it was ${best} 🏆` : 'Your first score! 🏆') : `Your best is ${best}. Keep going!`;
   const wait = sfx('lvl' + topLv.idx);
