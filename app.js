@@ -340,7 +340,7 @@ async function loadAden() {
   const { data } = await sb.from('rewards').select('label,created_at').eq('child_id', child.id).gte('created_at', week.toISOString()).order('created_at', { ascending: false });
   const n = (data || []).length;
   $('astars').textContent = `⭐ ${n} star${n === 1 ? '' : 's'} this week`;
-  if (n) $('anewest').textContent = '⭐ ' + data[0].label;
+  if (n && $('anewest')) $('anewest').textContent = '⭐ ' + data[0].label;
   const [pm, plan] = await Promise.all([mathProgress(), todayPlan()]);
   loadToday(plan);
 
