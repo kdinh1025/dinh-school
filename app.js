@@ -47,6 +47,7 @@ const voiceOn = () => store.get(VOICE_ON_KEY) === 'on';   // off unless a parent
 const say = (t, lang, force) => {
   try {
     if (!t || !window.speechSynthesis || (!voiceOn() && !force)) return;
+    const busy = speechSynthesis.speaking || speechSynthesis.pending;
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(t);
     if (lang) { u.lang = lang; u.rate = 0.85; }
@@ -55,7 +56,9 @@ const say = (t, lang, force) => {
       u.rate = parseFloat(store.get(RATE_KEY)) || 0.92;
       u.pitch = isSmooth(v) ? 1.05 : 1.15;  // natural voices sound best near their own pitch
     }
-    speechSynthesis.speak(u);
+    // iPhone drops a sentence started right after cancel(), so wait a moment when something was still talking
+    const go = () => { try { speechSynthesis.resume(); speechSynthesis.speak(u); } catch (e) {} };
+    if (busy) setTimeout(go, 90); else go();
   } catch (e) { /* speech not available */ }
 };
 /* ---------- sound effects (made by the browser, no files) ---------- */
@@ -64,7 +67,7 @@ let actx = null;
 const sfxOn = () => store.get(SFX_KEY) !== 'off';
 let sfxOut = null;
 function audioReady() {
-  actx = actx || new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 0 }); if (actx.state === 'suspended') actx.resume();
+  actx = actx || new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 0 }); if (actx.state !== 'running') actx.resume();
   if (!sfxOut) {  // a gentle limiter so big celebrations never get harsh or too loud
     const comp = actx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 6;
     const echo = actx.createDelay(); echo.delayTime.value = 0.13; const fb = actx.createGain(); fb.gain.value = 0.22; const wet = actx.createGain(); wet.gain.value = 0.25;
@@ -140,8 +143,18 @@ function sfx(kind) {
 }
 
 // wake the audio on the first click/tap/key so later sounds (like hover) play instantly
-const warmAudio = () => { try { if (sfxOn()) audioReady(); } catch (e) {} };
-['pointerdown', 'keydown', 'touchstart'].forEach(ev => document.addEventListener(ev, warmAudio, { capture: true, passive: true }));
+// iPhone/iPad: sound only unlocks on a finished tap (touchend/click), the Silent switch mutes web sound unless the page
+// plays like a media app, and speech must be started once inside a tap. Do all three on the first taps.
+let iosUnlocked = false;
+const SILENT_WAV = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=';
+const warmAudio = () => {
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}   // play even with the Silent switch on
+  try { if (sfxOn()) { audioReady(); if (actx && actx.state !== 'running') actx.resume(); } } catch (e) {}
+  if (iosUnlocked) return; iosUnlocked = true;
+  try { const a = new Audio(SILENT_WAV); a.setAttribute('playsinline', ''); a.play().catch(() => { iosUnlocked = false; }); } catch (e) {}
+  try { if (window.speechSynthesis) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } } catch (e) {}
+};
+['pointerdown', 'keydown', 'touchstart', 'touchend', 'click'].forEach(ev => document.addEventListener(ev, warmAudio, { capture: true, passive: true }));
 // entrance screen: sparkle on hover, magic "open" on click
 let entryHover = null;
 $('entry').addEventListener('mouseover', e => { const h = e.target.closest('.hot'); const key = h ? h.dataset.go : null; if (key && key !== entryHover) sfx('hover'); entryHover = key; });
