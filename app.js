@@ -188,7 +188,7 @@ function firework(start, vol = 0.07) {
 }
 const sparkle = (start, n, vol = 0.07) => { for (let k = 0; k < n; k++) tone(1800 + Math.random() * 2200, start + k * 0.07 + Math.random() * 0.04, 0.25, 'sine', vol); };
 // Returns how long the sound lasts (seconds), so speech can wait for it.
-function sfx(kind) {
+function sfx(kind, count) {
   if (!sfxOn()) return 0;
   try {
     audioReady();
@@ -206,6 +206,14 @@ function sfx(kind) {
     }
     // Each level has its own instrument so the kids can tell which level they got from the very first note:
     // Starter = xylophone + slide whistle, Challenger = bells, Master = trumpets + snare, Genius = drumroll + orchestra + fireworks + applause.
+    if (kind === 'party') {   // all missions done: one bell per star climbing up, then a happy chord, whistle and applause
+      const n = count || 7, notes = [523.3, 587.3, 659.3, 784, 880, 1046.5, 1174.7, 1318.5, 1568, 1760];
+      for (let k = 0; k < n; k++) bell(notes[Math.min(k, notes.length - 1)], 0.35 + k * 0.22, 0.6, 0.12);
+      const t = 0.35 + n * 0.22 + 0.1;
+      [1046.5, 1318.5, 1568, 2093].forEach(f => bell(f, t, 2.2, 0.1)); [523.3, 659.3, 784].forEach(f => horn(f, t, 1.2, 0.045)); tone(261.6, t, 1.2, 'triangle', 0.15);
+      slide(t + 0.1, 0.5, 600, 1800, 0.09); applause(t + 0.2, 2.6, 0.22); sparkle(t, 18, 0.06); firework(t + 0.5, 0.07); firework(t + 1.0, 0.06);
+      return t + 2.8;
+    }
     if (kind === 'lvl0') {   // Starter (about 2 s): bouncy xylophone tune and a silly slide whistle
       [[523.3, 0], [659.3, 0.16], [784, 0.32], [659.3, 0.48], [784, 0.64]].forEach(([f, t]) => marimba(f, t, 0.35, 0.32));
       slide(0.82, 0.45, 500, 1500, 0.11);
@@ -558,6 +566,59 @@ async function todayPlan() {
 }
 const planNext = plan => plan.find(p => !p.done);
 
+/* ---------- All missions done: celebration ---------- */
+// Days in a row (ending today) on which every mission in that day's plan was finished
+async function missionStreak(child) {
+  const since = new Date(); since.setDate(since.getDate() - 60);
+  const [{ data: plans }, { data: sc }] = await Promise.all([
+    sb.from('daily_plans').select('plan_date,steps').eq('child_id', child.id).gte('plan_date', dayKey(since)),
+    sb.from('session_scores').select('skill_id,created_at').eq('child_id', child.id).gte('created_at', since.toISOString()).limit(5000)]);
+  const doneBy = {}; (sc || []).forEach(r => { const k = dayKey(new Date(r.created_at)); (doneBy[k] = doneBy[k] || new Set()).add(r.skill_id); });
+  const planBy = Object.fromEntries((plans || []).map(p => [p.plan_date, p.steps || []]));
+  let n = 0; const d = new Date();
+  for (let i = 0; i < 60; i++) { const k = dayKey(d), st = planBy[k];
+    if (!st || !st.length || !st.every(id => doneBy[k] && doneBy[k].has(id))) break; n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+let partyRaf = 0;
+async function missionParty(kid, total, force) {
+  const key = `dsParty-${kid}-${dayKey()}`;
+  if (!force && store.get(key)) return; store.set(key, '1');
+  const child = S.kids[kid]; if (!child || document.getElementById('party')) return;
+  const streak = await missionStreak(child).catch(() => 0);
+  const chloe = kid === 'chloe', el = document.createElement('div'); el.id = 'party'; el.className = chloe ? 'chloe' : '';
+  el.innerHTML = `<canvas></canvas><div class="pcard"><div class="ptro">🏆</div><h1>Mission Complete!</h1>
+    <p class="psub">All ${total} missions done today!</p><div class="pstars">${'<i>⭐</i>'.repeat(total)}</div>
+    ${streak >= 2 ? `<p class="pstreak">🔥 ${streak} days in a row!</p>` : streak === 1 ? '<p class="pstreak">🔥 Day 1 of your streak!</p>' : ''}
+    <button type="button" class="go pyay">${chloe ? 'Yay! 🎉' : 'Awesome! 🎉'}</button></div>`;
+  document.body.appendChild(el);
+  el.querySelectorAll('.pstars i').forEach((s, k) => s.style.animationDelay = (0.35 + k * 0.22) + 's');
+  const dur = sfx('party', total) || 3;
+  if (chloe) setTimeout(() => say(`Hooray, ${child.first_name}! You did all your missions today!${streak >= 2 ? ` That's ${streak} days in a row!` : ''}`, null, true), dur * 1000 - 1500);
+  // confetti
+  const cv = el.querySelector('canvas'), cx = cv.getContext('2d'), dpr = Math.min(2, window.devicePixelRatio || 1);
+  const fit = () => { cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; }; fit(); addEventListener('resize', fit);
+  const cols = ['#ffd23f', '#ff5d8f', '#4ea8ff', '#2ec4b6', '#a06bff', '#ff9f1c', '#ffffff'];
+  const few = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const P = Array.from({ length: few ? 40 : 170 }, () => ({ x: Math.random() * cv.width, y: -Math.random() * cv.height, w: (6 + Math.random() * 8) * dpr, h: (8 + Math.random() * 10) * dpr,
+    vy: (1.5 + Math.random() * 3) * dpr, vx: (Math.random() - 0.5) * 1.5 * dpr, r: Math.random() * 6, vr: (Math.random() - 0.5) * 0.25, c: cols[Math.floor(Math.random() * cols.length)] }));
+  cancelAnimationFrame(partyRaf);
+  const step = () => { cx.clearRect(0, 0, cv.width, cv.height);
+    P.forEach(p => { p.y += p.vy; p.x += p.vx + Math.sin(p.y / (40 * dpr)) * 0.6 * dpr; p.r += p.vr; if (p.y > cv.height + 20) { p.y = -20; p.x = Math.random() * cv.width; }
+      cx.save(); cx.translate(p.x, p.y); cx.rotate(p.r); cx.fillStyle = p.c; cx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h * Math.abs(Math.cos(p.r))); cx.restore(); });
+    partyRaf = requestAnimationFrame(step); };
+  step();
+  const close = () => { cancelAnimationFrame(partyRaf); removeEventListener('resize', fit); el.classList.add('out'); setTimeout(() => el.remove(), 350); };
+  el.querySelector('.pyay').onclick = close;
+}
+// classroom progress bar: rainbow trophy bar once every mission is done; tap it to replay the party
+function markAllDone(barId, boxId, kid, plan) {
+  const all = plan.length > 0 && plan.every(p => p.done), bar = $(barId).parentElement;
+  bar.classList.toggle('alldone', all); $(boxId).classList.toggle('alldone', all);
+  bar.onclick = all ? () => missionParty(kid, plan.length, true) : null;
+  if (all) missionParty(kid, plan.length);
+}
+
 /* ---------- Today dashboard (what Aden finished today) ---------- */
 async function loadToday(plan = []) {
   const child = S.kids.aden; if (!child) return;
@@ -583,7 +644,8 @@ async function loadToday(plan = []) {
   const cards = plan.map((p, i) => `<button class="tpi${p.done ? ' done' : ''}${p === planNext(plan) ? ' next' : ''}" data-skill="${p.sk.id}"><span class="ck">${p.done ? '✓' : i + 1}</span><span><b>${esc(p.sk.name)}</b></span></button>`).join('');
   $('amissions').innerHTML = cards;
   $('aprogfill').style.width = plan.length ? (nDone / plan.length * 100) + '%' : '0%';
-  $('aprogtxt').textContent = plan.length ? (nDone === plan.length ? `All ${plan.length} missions done! 🎉` : `${nDone} of ${plan.length} missions done`) : '';
+  $('aprogtxt').textContent = plan.length ? (nDone === plan.length ? `🏆 All ${plan.length} missions done!` : `${nDone} of ${plan.length} missions done`) : '';
+  if ($('aden').classList.contains('on')) markAllDone('aprogfill', 'amissions', 'aden', plan);
   const planHTML = plan.length ? `<h2 style="margin:0 0 10px">Today's Missions <small style="font-size:15px;font-weight:600;opacity:.6;margin-left:6px">${esc($('tdate').textContent)} · ${nDone} of ${plan.length} done${nDone === plan.length ? ' 🎉' : ''}</small></h2>
     <div class="tplan">${plan.map((p, i) => `<button class="tpi${p.done ? ' done' : ''}${p === planNext(plan) ? ' next' : ''}" data-skill="${p.sk.id}"><span class="ck">${p.done ? '✓' : i + 1}</span><span><b>${esc(p.sk.name)}</b></span></button>`).join('')}</div>` : '';
   const rowHTML = rows.slice().reverse().map(x => `<div class="trow"><span class="tm">${new Date(x.r.created_at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</span>
@@ -1028,13 +1090,14 @@ async function endRound() {
   loadBoard(sk.id, ins && ins.id);
   $('lfb').textContent = score > best ? `New personal best! (Before: ${best}) 🏆` : `Your best for this skill: ${best}. Keep going!`;
   $('lhb').style.display = 'block';
-  sfx('lvl' + topLv.idx);
+  const lvWait = sfx('lvl' + topLv.idx) || 1;
   $('lhb').innerHTML = `<div class="lvlend">${oldLv && nowLv.idx > oldLv.idx ? '<div class="lvlup">⬆️ Level up!</div>' : ''}${lvlBadge(topLv, true)}<div><small>This round: ${nowLv.icon} ${nowLv.name}${topLv !== nowLv ? ` · Your level: ${topLv.icon} ${topLv.name}` : ''}</small><br><small>${esc(nextText(topLv))}</small></div></div>`;
   $('lagain').hidden = false; $('lnextb').hidden = true;
   todayPlan().then(plan => { const nx = planNext(plan), n = plan.filter(p => p.done).length;
     const b = $('lnextb'); b.hidden = false;
     if (nx) { b.textContent = `Next mission (${n} of ${plan.length} done): ${nx.sk.name} →`; b.dataset.skill = nx.sk.id; }
-    else { b.textContent = `All missions done today! 🎉 Back to my classroom`; b.dataset.skill = ''; }
+    else { b.textContent = `All missions done today! 🎉 Back to my classroom`; b.dataset.skill = '';
+      if (plan.some(p => p.sk.id === sk.id)) setTimeout(() => { if ($('lesson').classList.contains('on')) missionParty('aden', plan.length); }, lvWait * 1000 + 500); }
   }).catch(() => {});
   if (score > 0) await giveStar('aden', `${sk.name}: ${score} correct in 5 minutes`, score > best ? 'improvement' : 'effort');
 }
@@ -1189,7 +1252,8 @@ async function loadChloe() {
   $('cstarn').textContent = (rw || []).length;
   const n = plan.filter(p => p.done).length, nx = plan.find(p => !p.done);
   $('cprogfill').style.width = plan.length ? (n / plan.length * 100) + '%' : '0%';
-  $('cprogtxt').textContent = plan.length ? (n === plan.length ? `All ${plan.length} missions done! 🎉` : `${n} of ${plan.length} missions done`) : '';
+  $('cprogtxt').textContent = plan.length ? (n === plan.length ? `🏆 All ${plan.length} missions done!` : `${n} of ${plan.length} missions done`) : '';
+  if ($('chloe').classList.contains('on')) markAllDone('cprogfill', 'cmissions', 'chloe', plan);
   $('cmissions').innerHTML = plan.map((p, i) => `<button class="tpi${p.done ? ' done' : ''}${p === nx ? ' next' : ''}" data-game="${p.g.id}" data-say="${esc(p.g.name)}"><span class="ck">${p.done ? '✓' : i + 1}</span><span><b>${p.g.icon} ${esc(p.g.name)}</b></span></button>`).join('');
   const bestSoFar = {}, rows = [];
   for (const r of sc || []) {
@@ -1325,9 +1389,11 @@ async function endCGame() {
   const { data: ins } = await sb.from('session_scores').insert({ child_id: S.kids.chloe.id, skill_id: cgG.id, correct: cgScore, answered: cgAnswered, seconds: ROUND }).select('id').single();
   loadCBoard(ins && ins.id);
   $('cgnext').hidden = true;
+  const cWait = (topLv.idx === 3 ? 11.2 : [2.1, 2.8, 3.8][topLv.idx] || 2);
   cTodayPlan().then(plan => { const nx = plan.find(p => !p.done), b = $('cgnext'); b.hidden = false;
     if (nx) { b.textContent = `▶ Next mission: ${nx.g.icon} ${nx.g.name}`; b.dataset.game = nx.g.id; b.dataset.say = `Next mission: ${nx.g.name}`; }
-    else { b.textContent = '🎉 All missions done!'; b.dataset.game = ''; b.dataset.say = 'All missions done!'; }
+    else { b.textContent = '🎉 All missions done!'; b.dataset.game = ''; b.dataset.say = 'All missions done!';
+      if (plan.some(p => p.g.id === cgG.id)) setTimeout(() => { if ($('cgame').classList.contains('on')) missionParty('chloe', plan.length); }, (cWait || 1) * 1000 + 4500); }
   }).catch(() => {});
   $('cglevel').innerHTML = `<div class="lvlend">${up ? '<div class="lvlup">⬆️ Level up!</div>' : ''}${S.cbadges[topLv.name] ? emojiBadge(topLv, true) : `<span class="lvlb huge" style="background:${topLv.color}">${topLv.icon} ${topLv.name}</span>`}<small>${esc(nextText(topLv))}</small></div>`;
   $('cgbest').textContent = cgScore > best ? (prev.length ? `New best! Before it was ${best} 🏆` : 'Your first score! 🏆') : `Your best is ${best}. Keep going!`;
