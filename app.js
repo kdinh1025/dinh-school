@@ -390,6 +390,9 @@ const lvlBadge = (l, big) => S.badges[l.name]
 async function loadBadges() {
   try {
     const { data: { session } } = await sb.auth.getSession(); if (!session) return;
+    fetch('/api/badge?kid=home&level=entrance', { headers: { Authorization: 'Bearer ' + session.access_token } }).then(async e => {
+      if (!e.ok) return; const img = $('entryimg'); const url = URL.createObjectURL(await e.blob()); img.onload = () => { img.hidden = false; $('entry').classList.remove('noimg'); $('entrybg').src = url; $('entrybg').hidden = false; }; img.src = url;
+    }).catch(() => {});
     await Promise.all(['aden', 'chloe'].flatMap(kid => LEVELS.map(async l => {
       const r = await fetch(`/api/badge?kid=${kid}&level=${l.name.toLowerCase()}`, { headers: { Authorization: 'Bearer ' + session.access_token } });
       if (r.ok) (kid === 'chloe' ? S.cbadges : S.badges)[l.name] = URL.createObjectURL(await r.blob());

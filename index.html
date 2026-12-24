@@ -37,9 +37,32 @@ h1,h2{line-height:1.08;margin:0}
 <!-- HOME -->
 <style>
 #home .hero{padding:24px 0 12px;text-align:center}
-#home .school{width:100%;max-width:760px;height:auto;display:block;margin:0 auto;overflow:visible;padding-top:40px}
-#home h1{font-size:clamp(34px,6vw,52px);font-weight:800;margin-top:10px}
-.doors{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:16px;margin-top:12px}
+#home{min-height:calc(100vh - 56px);background:linear-gradient(180deg,#5aa9f0 0%,#a8d8ff 45%,#ffd6ea 100%);display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative}
+.entrybg{position:absolute;inset:-40px;width:calc(100% + 80px);height:calc(100% + 80px);object-fit:cover;filter:blur(28px) saturate(1.2) brightness(1.05);opacity:.9}
+.entry{z-index:1}
+.entry{position:relative;width:min(100vw,calc((100vh - 56px) * 1.7768));aspect-ratio:1672/941;margin:0 auto}
+.entry img{position:absolute;inset:0;width:100%;height:100%;display:block;animation:entryin .6s ease-out}
+@keyframes entryin{from{opacity:0;transform:scale(1.02)}to{opacity:1;transform:none}}
+.hot{position:absolute;border:0;background:transparent;cursor:pointer;padding:0;border-radius:28px;transition:transform .18s, box-shadow .18s}
+.hot span{display:none}
+.h-aden{left:16.9%;top:55.3%;width:25.7%;height:35%;border-radius:12% / 18%}
+.h-adenkid{left:5.4%;top:27.6%;width:25%;height:27.7%;border-radius:40%}
+.h-chloe{left:57.5%;top:56.9%;width:27.7%;height:34%;border-radius:12% / 18%}
+.h-chloekid{left:70.6%;top:26.6%;width:27.5%;height:30.8%;border-radius:40%}
+.h-grown{left:85.4%;top:2%;width:13.5%;height:7.6%;border-radius:999px}
+.sign{animation:signpulse 2.6s ease-in-out infinite}
+.h-chloe{animation-delay:1.3s}
+@keyframes signpulse{0%,100%{transform:scale(1)}50%{transform:scale(1.025)}}
+.h-aden:hover,.h-aden:focus-visible,.h-adenkid:hover~.h-aden{box-shadow:0 0 0 6px #7fd8ff,0 0 40px 14px #4cc9f0aa;transform:scale(1.05);animation:none}
+.h-chloe:hover,.h-chloe:focus-visible,.h-chloekid:hover~.h-chloe{box-shadow:0 0 0 6px #ffb3e0,0 0 40px 14px #ff7eb6aa;transform:scale(1.05);animation:none}
+.h-grown:hover,.h-grown:focus-visible{box-shadow:0 0 0 4px #fff,0 0 20px 6px #ffffff99}
+.hot:active{transform:scale(.97)}
+.entry.noimg{aspect-ratio:auto;min-height:60vh;display:flex;flex-wrap:wrap;gap:18px;align-items:center;justify-content:center;padding:30px}
+.entry.noimg .hot{position:static;width:auto;height:auto;animation:none}
+.entry.noimg .hkid{display:none}
+.entry.noimg .hot span{display:block;padding:26px 34px;border-radius:28px;font:700 30px Fredoka,sans-serif;color:#fff;box-shadow:0 6px 0 #0003}
+.entry.noimg .h-aden span{background:#1d3a8a}.entry.noimg .h-chloe span{background:#d6338a}
+.entry.noimg .h-grown span{background:#14213d;font-size:18px;padding:12px 20px}
 .door{border:0;border-radius:24px;padding:22px;text-align:left;min-height:240px;display:flex;flex-direction:column;justify-content:flex-end;gap:6px;position:relative;overflow:hidden;transition:transform .15s}
 .door:hover{transform:translateY(-4px)}
 .door svg{position:absolute;inset:0;width:100%;height:100%}
@@ -50,43 +73,16 @@ h1,h2{line-height:1.08;margin:0}
 .d-fam{background:var(--leaf);color:#fff}
 .grown{margin-top:18px;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px 16px;min-height:44px}
 </style>
-<main class="view wrap" id="home">
-  <div class="hero">
-    <svg class="school" viewBox="0 0 900 300" role="img" aria-label="Illustration of a school building with a bell tower">
-      <rect x="0" y="250" width="900" height="50" fill="#d9cdb8"/>
-      <path d="M380 300 L420 250 H480 L520 300Z" fill="#c8b89c"/>
-      <circle cx="120" cy="205" r="48" fill="#8aa37b"/><rect x="114" y="225" width="12" height="30" fill="#7a5c3e"/>
-      <circle cx="790" cy="200" r="54" fill="#8aa37b"/><circle cx="745" cy="222" r="34" fill="#9bb38c"/><rect x="784" y="225" width="12" height="30" fill="#7a5c3e"/>
-      <rect x="230" y="130" width="440" height="122" fill="#f3e6d0" stroke="#b9a283" stroke-width="3"/>
-      <path d="M215 132 L450 60 L685 132Z" fill="#b5523b"/>
-      <rect x="410" y="20" width="80" height="80" fill="#f3e6d0" stroke="#b9a283" stroke-width="3"/>
-      <path d="M400 22 L450 -8 L500 22Z" fill="#b5523b"/>
-      <circle cx="450" cy="58" r="22" fill="#fff" stroke="#6b5a45" stroke-width="3"/><path d="M450 58 V44 M450 58 H461" stroke="#6b5a45" stroke-width="3" stroke-linecap="round"/>
-      <line x1="450" y1="-8" x2="450" y2="-40" stroke="#6b5a45" stroke-width="3"/><path d="M452 -40 h34 l-8 9 l8 9 h-34z" fill="#219ebc"/>
-      <rect x="420" y="180" width="60" height="72" rx="30" fill="#6b4a33"/><circle cx="466" cy="218" r="3" fill="#ffd166"/>
-      <g fill="#bde0fe" stroke="#b9a283" stroke-width="3"><rect x="260" y="160" width="50" height="44"/><rect x="330" y="160" width="50" height="44"/><rect x="520" y="160" width="50" height="44"/><rect x="590" y="160" width="50" height="44"/></g>
-      <path d="M285 160v44M260 182h50M355 160v44M330 182h50M545 160v44M520 182h50M615 160v44M590 182h50" stroke="#b9a283" stroke-width="2"/>
-      <rect x="380" y="138" width="140" height="28" rx="4" fill="#fffaf0" stroke="#b9a283" stroke-width="2"/>
-      <text x="450" y="158" text-anchor="middle" font-family="Figtree,sans-serif" font-weight="800" font-size="16" fill="#6b4a33">DINH SCHOOL</text>
-    </svg>
+<main class="view" id="home">
+  <img class="entrybg" id="entrybg" alt="" aria-hidden="true" hidden>
+  <div class="entry noimg" id="entry">
+    <img id="entryimg" alt="Dinh School: a castle school with Aden on the left and Chloe on the right" hidden>
+    <button class="hot sign h-aden" data-go="aden" data-say="Aden's Classroom" aria-label="Aden's Classroom"><span>🚀 Aden's Classroom</span></button>
+    <button class="hot hkid h-adenkid" data-go="aden" tabindex="-1" aria-hidden="true"></button>
+    <button class="hot sign h-chloe" data-go="chloe" data-say="Chloe's Classroom" aria-label="Chloe's Classroom"><span>👑 Chloe's Classroom</span></button>
+    <button class="hot hkid h-chloekid" data-go="chloe" data-say="Chloe's Classroom" tabindex="-1" aria-hidden="true"></button>
+    <button class="hot h-grown" data-go="pin" aria-label="Grown-ups"><span>👥 Grown-ups</span></button>
   </div>
-  <div class="doors">
-    <button class="door d-aden" data-go="aden">
-      <svg viewBox="0 0 300 240" aria-hidden="true"><circle cx="40" cy="30" r="2" fill="#fff"/><circle cx="110" cy="55" r="2" fill="#fff"/><circle cx="150" cy="20" r="2" fill="#fff"/><circle cx="270" cy="200" r="2" fill="#fff"/><circle cx="250" cy="40" r="26" fill="#ffb703"/><path d="M0 200 Q150 160 300 200 V240 H0Z" fill="#219ebc" opacity=".45"/>
-        <g transform="translate(200 120) rotate(-12)"><path d="M-34 -6 l-22 34 h14 l-6 22 l26 -30 h-14z" fill="#ffb703" opacity=".9"/><rect x="-36" y="-30" width="20" height="44" rx="8" fill="#9aa9c7"/><rect x="-26" y="-4" width="52" height="62" rx="20" fill="#2ec4b6"/><rect x="-10" y="10" width="20" height="14" rx="4" fill="#ffd166"/><circle cx="0" cy="-24" r="30" fill="#e9f1ff" stroke="#9aa9c7" stroke-width="4"/><circle cx="0" cy="-22" r="20" fill="#8d5524"/><circle cx="-7" cy="-24" r="3" fill="#fff"/><circle cx="7" cy="-24" r="3" fill="#fff"/><path d="M-7 -14 q7 6 14 0" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round"/><path d="M-16 -42 q10 -8 22 -4" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" opacity=".7"/><rect x="-24" y="52" width="16" height="18" rx="6" fill="#14213d"/><rect x="8" y="52" width="16" height="18" rx="6" fill="#14213d"/></g></svg>
-      <span>Age 7 · Explorer</span><strong>Aden's Academy</strong>
-    </button>
-    <button class="door d-chloe" data-go="chloe" data-say="Chloe's Academy">
-      <svg viewBox="0 0 300 240" aria-hidden="true"><path d="M0 190 Q90 160 170 185 T300 178 V240 H0Z" fill="#8ac926"/><circle cx="60" cy="40" r="22" fill="#fff3b0"/>
-        <g transform="translate(205 125)"><ellipse cx="-20" cy="-62" rx="13" ry="38" fill="#e8dcff" transform="rotate(-12 -20 -62)"/><ellipse cx="20" cy="-62" rx="13" ry="38" fill="#e8dcff" transform="rotate(12 20 -62)"/><ellipse cx="-20" cy="-60" rx="6" ry="26" fill="#ffb4c8" transform="rotate(-12 -20 -60)"/><ellipse cx="20" cy="-60" rx="6" ry="26" fill="#ffb4c8" transform="rotate(12 20 -60)"/><ellipse cx="0" cy="34" rx="38" ry="34" fill="#e8dcff"/><circle cx="0" cy="-10" r="38" fill="#f3ecff"/><circle cx="-13" cy="-12" r="5" fill="#3a2600"/><circle cx="13" cy="-12" r="5" fill="#3a2600"/><circle cx="-11" cy="-14" r="1.6" fill="#fff"/><circle cx="15" cy="-14" r="1.6" fill="#fff"/><ellipse cx="-24" cy="2" rx="7" ry="4" fill="#ffb4c8"/><ellipse cx="24" cy="2" rx="7" ry="4" fill="#ffb4c8"/><path d="M-6 2 q6 6 12 0" stroke="#3a2600" stroke-width="2.5" fill="none" stroke-linecap="round"/><g fill="#ff8fab"><circle cx="-24" cy="-44" r="6"/><circle cx="-8" cy="-48" r="6"/><circle cx="8" cy="-48" r="6"/><circle cx="24" cy="-44" r="6"/></g><g fill="#ffd166"><circle cx="-16" cy="-47" r="4"/><circle cx="0" cy="-49" r="4"/><circle cx="16" cy="-47" r="4"/></g><path d="M34 30 l20 -28" stroke="#c9a227" stroke-width="4" stroke-linecap="round"/><path d="M56 -10 l4 8 9 1 -7 6 2 9 -8 -5 -8 5 2 -9 -7 -6 9 -1z" fill="#ffd166"/></g></svg>
-      <span>Age 4 · Sunny meadow 🔊</span><strong>Chloe's Academy</strong>
-    </button>
-    <button class="door d-fam" data-go="family">
-      <svg viewBox="0 0 300 240" aria-hidden="true"><rect x="40" y="90" width="70" height="90" rx="10" fill="#fff" opacity=".25"/><circle cx="200" cy="110" r="44" fill="#ffb703" opacity=".8"/><path d="M182 104 h36 M200 86 v36" stroke="#1f1a14" stroke-width="6"/></svg>
-      <span>Together</span><strong>Family Learning Lab</strong>
-    </button>
-  </div>
-  <button class="grown" data-go="pin">Grown-ups →</button>
 </main>
 
 <!-- ADEN -->
