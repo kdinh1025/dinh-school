@@ -535,6 +535,7 @@ async function loadBadges() {
     const hd = Math.max(screen.width, screen.height) * (window.devicePixelRatio || 1) > 2200;
     ['aden', 'chloe'].forEach(kid => fetch(`/api/badge?v=${PICV}&kid=${kid}&level=${hd ? 'subjecthd' : 'subject'}`, { headers: { Authorization: 'Bearer ' + session.access_token } }).then(async e => {
       if (!e.ok) return; const url = URL.createObjectURL(await e.blob());
+      document.documentElement.style.setProperty(`--${kid}-bg`, `url("${url}")`); document.body.classList.add(`${kid}-themed`);
       document.querySelectorAll(`.sstage[data-template="subject"][data-kid="${kid}"]`).forEach(st => {
         const img = st.querySelector('.simg'); img.onload = () => { st.querySelector('.sstagebg').src = url; st.hidden = false; st.parentElement.classList.add('staged'); stageMoved(st.parentElement.id); }; img.src = url;
       });
