@@ -1185,7 +1185,7 @@ async function loadChloe() {
   const [{ data: rw }, plan, { data: sc }] = await Promise.all([
     sb.from('rewards').select('id').eq('child_id', child.id).gte('created_at', week.toISOString()),
     cTodayPlan(),
-    sb.from('session_scores').select('id,skill_id,correct,answered,created_at').eq('child_id', child.id).like('skill_id', 'C.NU.%').order('created_at', { ascending: true }).limit(1000)]);
+    sb.from('session_scores').select('id,skill_id,correct,answered,created_at').eq('child_id', child.id).like('skill_id', 'C.%').order('created_at', { ascending: true }).limit(2000)]);   // math and English
   $('cstarn').textContent = (rw || []).length;
   const n = plan.filter(p => p.done).length, nx = plan.find(p => !p.done);
   $('cprogfill').style.width = plan.length ? (n / plan.length * 100) + '%' : '0%';
@@ -1198,9 +1198,9 @@ async function loadChloe() {
     if (new Date(r.created_at) >= start) rows.push({ r, g, lv, best: !prev || r.correct > prev.correct, up: prevLv && lv.idx > prevLv.idx, first: !prev });
     if (!prev || r.correct > prev.correct || (r.correct === prev.correct && r.answered < prev.answered)) bestSoFar[r.skill_id] = r;
   }
-  $('cdone').innerHTML = rows.length ? rows.reverse().map(x => `<div class="trow"><span class="tm">${new Date(x.r.created_at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</span>
-      <span class="nm"><b>${x.g.icon} ${esc(x.g.name)}${x.up ? '<span class="ttag up">⬆ Level up!</span>' : ''}${x.best && !x.first ? '<span class="ttag best">🏆 New best</span>' : ''}</b></span>
-      <span class="sc">${x.r.correct}<small style="font-size:.6em;font-weight:600;opacity:.6"> / ${x.r.answered}</small></span>${emojiBadge(x.lv)}</div>`).join('')
+  // Chloe can't read yet, so today's work is a grid of picture tiles (game picture, level badge, score) that all fit without scrolling
+  $('cdone').classList.toggle('ctiles', rows.length > 0);
+  $('cdone').innerHTML = rows.length ? rows.reverse().map(x => `<button type="button" class="ctile${x.up ? ' up' : ''}" data-say="${esc(x.g.name)}. ${x.lv.name}! ${x.r.correct} right."><span class="ci">${x.g.icon}</span>${emojiBadge(x.lv)}<span class="cs">${x.r.correct}</span>${x.up ? '<span class="cup">⬆</span>' : x.best && !x.first ? '<span class="cup">🏆</span>' : ''}</button>`).join('')
     : '<div class="aempty">Nothing finished yet today.<br>Start Mission 1! 🦋</div>';
 }
 $('cmissions').addEventListener('click', e => { const b = e.target.closest('[data-game]'); if (b) { S.cGame = b.dataset.game; go('cgame'); } });
