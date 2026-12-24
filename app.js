@@ -37,9 +37,11 @@ function loadVoices() { try { voiceList = (speechSynthesis.getVoices() || []).fi
 if (window.speechSynthesis) { loadVoices(); speechSynthesis.onvoiceschanged = () => { loadVoices(); if (document.getElementById('voicesel')) fillVoices(); }; }
 const pickVoice = () => { const want = store.get(VOICE_KEY); return voiceList.find(v => v.name === want) || voiceList[0] || null; };
 const isSmooth = v => v && voiceScore(v) >= 35;
+const VOICE_ON_KEY = 'dsVoiceOn';
+const voiceOn = () => store.get(VOICE_ON_KEY) === 'on';   // off unless a parent turns it on in Settings
 const say = (t, lang) => {
   try {
-    if (!t || !window.speechSynthesis) return;
+    if (!t || !window.speechSynthesis || !voiceOn()) return;
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(t);
     if (lang) { u.lang = lang; u.rate = 0.85; }
@@ -142,6 +144,7 @@ function fillVoices() {
   const cur = pickVoice();
   sel.innerHTML = voiceList.length ? voiceList.map(v => `<option value="${esc(v.name)}"${cur && v.name === cur.name ? ' selected' : ''}>${esc(v.name)}${isSmooth(v) ? ' ★ smooth' : ''}</option>`).join('') : '<option>No voices found yet</option>';
   document.getElementById('sfxon').checked = sfxOn();
+  document.getElementById('voiceon').checked = voiceOn();
   document.getElementById('voicerate').value = parseFloat(store.get(RATE_KEY)) || 0.92;
   const smooth = voiceList.some(isSmooth), ios = /iPad|iPhone|Macintosh/.test(navigator.userAgent) && 'ontouchend' in document;
   document.getElementById('voicetip').textContent = smooth ? 'Voices marked ★ smooth sound the most natural.'
@@ -878,7 +881,8 @@ $('voicerate').oninput = e => store.set(RATE_KEY, e.target.value);
 $('sfxon').onchange = e => { store.set(SFX_KEY, e.target.checked ? 'on' : 'off'); if (e.target.checked) sfx('yes'); };
 $('sfxtry').onclick = () => { sfx('yes'); setTimeout(() => sfx('no'), 800); };
 document.querySelectorAll('[data-lvlsfx]').forEach(b => b.onclick = () => sfx('lvl' + b.dataset.lvlsfx));
-$('voicetry').onclick = () => say("Hi Chloe! Let's do math together. 3 plus 2 is 5!");
+$('voiceon').onchange = e => { store.set(VOICE_ON_KEY, e.target.checked ? 'on' : 'off'); if (!e.target.checked) try { speechSynthesis.cancel(); } catch (er) {} else say("Hi Chloe! Let's do math together."); };
+$('voicetry').onclick = () => { const was = store.get(VOICE_ON_KEY); store.set(VOICE_ON_KEY, 'on'); say("Hi Chloe! Let's do math together. 3 plus 2 is 5!"); store.set(VOICE_ON_KEY, was || 'off'); };
 $('tgtbox').addEventListener('click', e => { const id = e.target.dataset.reset; if (id) saveTarget(id, tgtDefault(id)); });
 async function loadSettings() {
   renderTargets(); fillVoices(); $('tgtmsg').textContent = '';
