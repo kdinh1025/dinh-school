@@ -57,17 +57,17 @@ let actx = null;
 const sfxOn = () => store.get(SFX_KEY) !== 'off';
 let sfxOut = null;
 function audioReady() {
-  actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume();
+  actx = actx || new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }); if (actx.state === 'suspended') actx.resume();
   if (!sfxOut) {  // a gentle limiter so big celebrations never get harsh or too loud
     const comp = actx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 6;
     const echo = actx.createDelay(); echo.delayTime.value = 0.13; const fb = actx.createGain(); fb.gain.value = 0.22; const wet = actx.createGain(); wet.gain.value = 0.25;
     sfxOut = actx.createGain(); sfxOut.connect(comp); sfxOut.connect(echo); echo.connect(fb).connect(echo); echo.connect(wet).connect(comp); comp.connect(actx.destination);
   }
 }
-function tone(freq, start, dur, type = 'sine', vol = 0.18, slideTo = null) {
+function tone(freq, start, dur, type = 'sine', vol = 0.18, slideTo = null, attack = 0.015) {
   const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + start;
   o.type = type; o.frequency.setValueAtTime(freq, t); if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
-  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   o.connect(g).connect(sfxOut); o.start(t); o.stop(t + dur + 0.05);
 }
 // brass-like note: two slightly detuned saws through a soft filter
@@ -93,7 +93,7 @@ function sfx(kind) {
     audioReady();
     if (kind === 'yes') { tone(1046.5, 0, 0.16, 'triangle'); tone(1318.5, 0.09, 0.18, 'triangle'); tone(1568, 0.18, 0.32, 'triangle', 0.16); return 0.4; }
     if (kind === 'no') { tone(330, 0, 0.18, 'sine', 0.16, 262); tone(247, 0.17, 0.26, 'sine', 0.14, 196); return 0.4; }
-    if (kind === 'hover') { tone(1568, 0, 0.1, 'triangle', 0.14); tone(2093, 0.05, 0.16, 'triangle', 0.12); return 0.2; }   // tiny sparkle
+    if (kind === 'hover') { tone(1568, 0, 0.1, 'triangle', 0.14, null, 0.003); tone(2093, 0.04, 0.16, 'triangle', 0.12, null, 0.003); return 0.2; }   // tiny sparkle
     if (kind === 'open') {   // magic door: soft whoosh + rising chime
       const len = Math.floor(actx.sampleRate * 0.6), buf = actx.createBuffer(1, len, actx.sampleRate), d = buf.getChannelData(0);
       for (let k = 0; k < len; k++) d[k] = (Math.random() * 2 - 1) * Math.sin(Math.PI * k / len);
@@ -127,6 +127,9 @@ function sfx(kind) {
   return 0;
 }
 
+// wake the audio on the first click/tap/key so later sounds (like hover) play instantly
+const warmAudio = () => { try { if (sfxOn()) audioReady(); } catch (e) {} };
+['pointerdown', 'keydown', 'touchstart'].forEach(ev => document.addEventListener(ev, warmAudio, { capture: true, passive: true }));
 // entrance screen: sparkle on hover, magic "open" on click
 let entryHover = null;
 $('entry').addEventListener('mouseover', e => { const h = e.target.closest('.hot'); const key = h ? h.dataset.go : null; if (key && key !== entryHover) sfx('hover'); entryHover = key; });
