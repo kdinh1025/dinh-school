@@ -44,8 +44,44 @@ const pickVoice = () => { const want = store.get(VOICE_KEY); return voiceList.fi
 const isSmooth = v => v && voiceScore(v) >= 35;
 const VOICE_ON_KEY = 'dsVoiceOn';
 const voiceOn = () => store.get(VOICE_ON_KEY) === 'on';   // off unless a parent turns it on in Settings
-const say = (t, lang, force) => {
+// Natural voice (Josh, ElevenLabs via /api/tts): each sentence is made once, saved privately, then reused.
+// Falls back to the device voice if it's off, unavailable, over the monthly limit, or slow.
+const NV_KEY = 'dsNatVoice', nvOn = () => store.get(NV_KEY) !== 'off';
+let nvDown = false, nvReq = 0, nvSrc = null, nvGain = null;
+const nvCache = new Map();
+function stopNat() { nvReq++; if (nvSrc) { try { nvSrc.stop(); } catch (e) {} nvSrc = null; } }
+async function natSay(t) {
+  const my = ++nvReq;
   try {
+    audioReady();
+    let buf = nvCache.get(t);
+    if (!buf) {
+      const { data: { session } } = await sb.auth.getSession(); if (!session) throw new Error('no session');
+      const r = await fetch('/api/tts?t=' + encodeURIComponent(t), { headers: { Authorization: 'Bearer ' + session.access_token } });
+      if (r.status === 503 || r.status === 429) nvDown = true;   // no key yet / limit reached: use the device voice for the rest of this visit
+      if (!r.ok) throw new Error('tts ' + r.status);
+      buf = await actx.decodeAudioData(await r.arrayBuffer());
+      nvCache.set(t, buf); if (nvCache.size > 300) nvCache.delete(nvCache.keys().next().value);
+    }
+    if (my !== nvReq) return true;   // something newer was said meanwhile
+    if (!nvGain) { nvGain = actx.createGain(); nvGain.gain.value = 1.0; nvGain.connect(actx.destination); }
+    if (actx.state !== 'running') actx.resume();
+    const src = actx.createBufferSource(); src.buffer = buf; src.connect(nvGain); src.start(); nvSrc = src;
+    return true;
+  } catch (e) { return my === nvReq ? false : true; }
+}
+const say = (t, lang, force) => {
+  if (!t || (!voiceOn() && !force)) return;
+  if (!lang && nvOn() && !nvDown) {
+    try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
+    natSay(t).then(ok => { if (!ok) deviceSay(t, lang, force); });
+    return;
+  }
+  deviceSay(t, lang, force);
+};
+const deviceSay = (t, lang, force) => {
+  try {
+    stopNat();
     if (!t || !window.speechSynthesis || (!voiceOn() && !force)) return;
     const busy = speechSynthesis.speaking || speechSynthesis.pending;
     speechSynthesis.cancel();
@@ -303,6 +339,7 @@ function fillVoices() {
   const lat = document.getElementById('sfxlat');
   if (lat) { if (actx) { const ms = Math.round(((actx.baseLatency || 0) + (actx.outputLatency || 0)) * 1000); lat.textContent = `Sound delay on this device: about ${ms} ms${ms > 120 ? ' (high: Bluetooth speakers or headphones often add this. Wired or built-in speakers are faster.)' : ' (good)'}`; } else lat.textContent = 'Click anywhere once, then reopen Settings to see the sound delay on this device.'; }
   document.getElementById('voiceon').checked = voiceOn(); document.getElementById('micon').checked = store.get('dsMic') !== 'off';
+  document.getElementById('nvon').checked = nvOn(); nvMeter();
   document.getElementById('voicerate').value = parseFloat(store.get(RATE_KEY)) || 0.92;
   const smooth = voiceList.some(isSmooth), ios = /iPad|iPhone|Macintosh/.test(navigator.userAgent) && 'ontouchend' in document;
   document.getElementById('voicetip').textContent = smooth ? 'Voices marked ★ smooth sound the most natural.'
@@ -1526,8 +1563,18 @@ $('voicerate').oninput = e => store.set(RATE_KEY, e.target.value);
 $('sfxon').onchange = e => { store.set(SFX_KEY, e.target.checked ? 'on' : 'off'); if (e.target.checked) sfx('yes'); };
 $('sfxtry').onclick = () => { sfx('yes'); setTimeout(() => sfx('no'), 800); };
 document.querySelectorAll('[data-lvlsfx]').forEach(b => b.onclick = () => sfx('lvl' + b.dataset.lvlsfx));
+$('nvon').onchange = e => { store.set(NV_KEY, e.target.checked ? 'on' : 'off'); nvDown = false; };
+$('nvtest').onclick = () => { nvDown = false; say("Hi Chloe! Tap the letter B. Great job!", null, true); setTimeout(nvMeter, 3000); };
+async function nvMeter() {
+  const el = document.getElementById('nvuse'); if (!el) return;
+  try { const { data: { session } } = await sb.auth.getSession();
+    const r = await fetch('/api/tts?usage=1', { headers: { Authorization: 'Bearer ' + session.access_token } }); const j = await r.json();
+    el.textContent = !j.enabled ? 'Not connected yet: the ElevenLabs key still needs to be added in Vercel.'
+      : `This month: ${j.chars.toLocaleString()} of ${j.cap.toLocaleString()} letters used (${j.clips} new sentences).`;
+  } catch (e) { el.textContent = ''; }
+}
 $('micon').onchange = e => store.set(MIC_KEY, e.target.checked ? 'on' : 'off');
-$('voiceon').onchange = e => { store.set(VOICE_ON_KEY, e.target.checked ? 'on' : 'off'); if (!e.target.checked) try { speechSynthesis.cancel(); } catch (er) {} else say("Hi Chloe! Let's do math together."); };
+$('voiceon').onchange = e => { store.set(VOICE_ON_KEY, e.target.checked ? 'on' : 'off'); if (!e.target.checked) { stopNat(); try { speechSynthesis.cancel(); } catch (er) {} } else say("Hi Chloe! Let's do math together."); };
 $('voicetry').onclick = () => { const was = store.get(VOICE_ON_KEY); store.set(VOICE_ON_KEY, 'on'); say("Hi Chloe! Let's do math together. 3 plus 2 is 5!"); store.set(VOICE_ON_KEY, was || 'off'); };
 $('tgtbox').addEventListener('click', e => { const id = e.target.dataset.reset; if (id) saveTarget(id, tgtDefault(id)); });
 async function loadSettings() {
