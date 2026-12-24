@@ -62,7 +62,7 @@ function systemFor(child, subject) {
 function cleanMessages(messages) {
   const list = (Array.isArray(messages) ? messages : []).slice(-12)
     .filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
-    .map(m => ({ role: m.role, content: m.content.slice(0, 1200) }));
+    .map(m => ({ role: m.role, content: m.content.slice(0, 2000) }));
   while (list.length && list[0].role !== 'user') list.shift();
   return list;
 }

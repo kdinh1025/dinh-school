@@ -18,6 +18,9 @@ button:focus-visible{outline:3px solid var(--sky);outline-offset:3px}
 h1,h2{line-height:1.08;margin:0}
 .view{display:none}.view.on{display:block}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+  .estory{text-align:left;background:#fffaf0;border:2px solid #f3e2c0;border-radius:16px;padding:14px 20px;margin:4px 0 12px;font-size:20px;line-height:1.6;color:#1d2a44;max-height:46vh;overflow:auto}
+  .estory b{display:block;font-size:22px;margin-bottom:4px;color:#b5531c}
+  .eorder .eopt{white-space:normal;max-width:100%}
 </style>
 </head>
 <body>
@@ -362,6 +365,7 @@ h1,h2{line-height:1.08;margin:0}
       <div class="tag"><span id="ltag"></span> · <span id="lcount"></span></div>
       <div class="trickcard" id="ltc"></div>
       <div class="timer" id="ltimer" hidden></div>
+      <div class="estory" id="lstory" hidden></div>
       <div class="prob" id="lprob"></div>
       <div class="pic" id="lpic"></div>
       <div class="esent" id="lsent" hidden></div>

@@ -667,6 +667,7 @@ function drawL() {
   $('lcount').textContent = plc ? `Question ${li + 1} of ${lq.length}` : `${score} correct`;
   $('lprob').textContent = q.text; $('lprob').classList.toggle('long', q.text.length > 18); $('lpic').innerHTML = q.svg || '';
   $('lsent').hidden = !q.sentence; $('lsent').textContent = q.sentence || '';
+  $('lstory').hidden = !q.story; $('lstory').innerHTML = q.story ? `<b>${esc(q.story.title)}</b>${esc(q.story.text)}` : '';
   $('lch').hidden = !q.kind || q.kind === 'type'; $('lch').className = 'ech'; $('lch').innerHTML = '';
   if (q.kind && q.kind !== 'type') drawKind(q);
   document.querySelector('#lpanel .ans').style.display = q.kind && q.kind !== 'type' ? 'none' : ''; $('lin').value = ''; $('lin').disabled = false; $('lcheck').disabled = false; $('lin').classList.remove('wrong', 'right'); $('lfb').className = 'lfb'; $('lmark').className = 'badge';
@@ -703,7 +704,7 @@ function drawKind(q) {
     chip.addEventListener('pointerup', e => { if (!ghost) return; ghost.remove(); ghost = null; const t = document.elementFromPoint(e.clientX, e.clientY)?.closest('.bin'); if (t) answerKind(t.dataset.v, t); });
   } else if (q.kind === 'order') {
     const placed = [];
-    const draw = () => { box.innerHTML = `<div class="eorder"><div class="line">${placed.map((w, i) => b('p' + i, esc(w))).join('')}</div><div class="ech words">${q.pieces.map((w, i) => placed.includes(i + ':' + w) ? '' : b('o' + i, esc(w))).join('')}</div>${placed.length === q.pieces.length ? b('check', '✓ Check') : ''}</div>`; };
+    const draw = () => { box.innerHTML = `<div class="eorder"><div class="line">${placed.map((w, i) => b('p' + i, esc(w.split(':').slice(1).join(':')))).join('')}</div><div class="ech words">${q.pieces.map((w, i) => placed.includes(i + ':' + w) ? '' : b('o' + i, esc(w))).join('')}</div>${placed.length === q.pieces.length ? b('check', '✓ Check') : ''}</div>`; };
     box.onclick = e => { const t = e.target.closest('button'); if (!t || checking || roundOver) return; const v = t.dataset.v;
       if (v === 'check') return answerKind(placed.map(x => x.split(':').slice(1).join(':')).join(' '), t);
       if (v[0] === 'o') { const i = +v.slice(1); placed.push(i + ':' + q.pieces[i]); } else placed.splice(+v.slice(1), 1); draw(); };
@@ -770,7 +771,7 @@ async function endRound() {
   roundOver = true; clearInterval(tTick);
   const sk = lq[li].skill;
   $('lin').disabled = true; $('lcheck').disabled = true; document.querySelector('#lpanel .ans').style.display = 'none'; $('lskip').hidden = true; $('lskip2').hidden = true; $('lhint').hidden = true; $('ltrickb').hidden = true; $('lhb').style.display = 'none'; $('lpic').innerHTML = '';
-  $('lch').hidden = true; $('lsent').hidden = true;
+  $('lch').hidden = true; $('lsent').hidden = true; $('lstory').hidden = true;
   $('ltimer').textContent = "⏱ Time's up!"; $('ltimer').classList.remove('low');
   $('lprob').textContent = `${score} correct!`;
   const answered = lres.length;
@@ -831,7 +832,7 @@ $('tform').addEventListener('submit', e => { e.preventDefault(); const q = $('ti
 async function sendLessonQ(q) {
   const cur = lq[Math.min(li, lq.length - 1)];
   bubble($('chat'), 'user', q);
-  const ctx = cur ? `(Current problem: ${cur.q.text}${cur.q.sentence ? ' — ' + cur.q.sentence : ''}${cur.q.words ? ' — ' + cur.q.words.join(' ') : ''}${cur.q.item ? ' — word: ' + cur.q.item : ''}. Skill: ${cur.skill.name}, grade ${cur.skill.grade}. Hints shown so far: ${hints}.${plc ? ' This is a placement check: do not help solve it, just encourage.' : ''})` : '';
+  const ctx = cur ? `(Current problem: ${cur.q.text}${cur.q.sentence ? ' — ' + cur.q.sentence : ''}${cur.q.words ? ' — ' + cur.q.words.join(' ') : ''}${cur.q.item ? ' — word: ' + cur.q.item : ''}${cur.q.options ? ' — choices: ' + cur.q.options.join(' | ') : ''}${cur.q.story ? ' — the story Aden is reading: "' + cur.q.story.title + '. ' + cur.q.story.text + '"' : ''}. Skill: ${cur.skill.name}, grade ${cur.skill.grade}. Hints shown so far: ${hints}.${plc ? ' This is a placement check: do not help solve it, just encourage.' : ''})` : '';
   lmsgs.push({ role: 'user', content: `${ctx} ${q}` });
   const wait = bubble($('chat'), 'assistant', '…');
   const reply = await askTutor('aden', cur && cur.skill.id.startsWith('A.EN') ? 'english' : 'math', lmsgs, lconvo);
