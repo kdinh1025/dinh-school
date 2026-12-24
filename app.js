@@ -8,6 +8,7 @@ const SUPABASE_KEY = 'sb_publishable_1P7n0sB-Ak1B0jlApU7HjA_NMpdRhOX';
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 const $ = id => document.getElementById(id);
+const PICV = 'e4c5d004';  // picture version: changes whenever a picture changes, so browsers fetch the new one
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const dayOf = iso => { const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -532,25 +533,25 @@ async function loadBadges() {
   try {
     const { data: { session } } = await sb.auth.getSession(); if (!session) return;
     const hd = Math.max(screen.width, screen.height) * (window.devicePixelRatio || 1) > 2200;
-    ['aden', 'chloe'].forEach(kid => fetch(`/api/badge?kid=${kid}&level=${hd ? 'subjecthd' : 'subject'}`, { headers: { Authorization: 'Bearer ' + session.access_token } }).then(async e => {
+    ['aden', 'chloe'].forEach(kid => fetch(`/api/badge?v=${PICV}&kid=${kid}&level=${hd ? 'subjecthd' : 'subject'}`, { headers: { Authorization: 'Bearer ' + session.access_token } }).then(async e => {
       if (!e.ok) return; const url = URL.createObjectURL(await e.blob());
       document.querySelectorAll(`.sstage[data-template="subject"][data-kid="${kid}"]`).forEach(st => {
         const img = st.querySelector('.simg'); img.onload = () => { st.querySelector('.sstagebg').src = url; st.hidden = false; st.parentElement.classList.add('staged'); stageMoved(st.parentElement.id); }; img.src = url;
       });
     }).catch(() => {}));
-    fetch(`/api/badge?kid=chloe&level=${hd ? 'classroomhd' : 'classroom'}`, { headers: { Authorization: 'Bearer ' + session.access_token } }).then(async e => {
+    fetch(`/api/badge?v=${PICV}&kid=chloe&level=${hd ? 'classroomhd' : 'classroom'}`, { headers: { Authorization: 'Bearer ' + session.access_token } }).then(async e => {
       if (!e.ok) return; const url = URL.createObjectURL(await e.blob()), img = $('cstageimg');
       img.onload = () => { $('cstagebg').src = url; $('cstage').hidden = false; $('chloe').classList.add('staged'); }; img.src = url;
     }).catch(() => {});
-    fetch(`/api/badge?kid=aden&level=${hd ? 'classroomhd' : 'classroom'}`, { headers: { Authorization: 'Bearer ' + session.access_token } }).then(async e => {
+    fetch(`/api/badge?v=${PICV}&kid=aden&level=${hd ? 'classroomhd' : 'classroom'}`, { headers: { Authorization: 'Bearer ' + session.access_token } }).then(async e => {
       if (!e.ok) return; const url = URL.createObjectURL(await e.blob()), img = $('astageimg');
       img.onload = () => { $('astagebg').src = url; $('astage').hidden = false; $('aden').classList.add('staged'); }; img.src = url;
     }).catch(() => {});
-    fetch(`/api/badge?kid=home&level=${Math.max(screen.width, screen.height) * (window.devicePixelRatio || 1) > 2200 ? 'entrancehd' : 'entrance'}`, { headers: { Authorization: 'Bearer ' + session.access_token } }).then(async e => {
+    fetch(`/api/badge?v=${PICV}&kid=home&level=${Math.max(screen.width, screen.height) * (window.devicePixelRatio || 1) > 2200 ? 'entrancehd' : 'entrance'}`, { headers: { Authorization: 'Bearer ' + session.access_token } }).then(async e => {
       if (!e.ok) return; const img = $('entryimg'); const url = URL.createObjectURL(await e.blob()); img.onload = () => { img.hidden = false; $('entry').classList.remove('noimg'); $('entrybg').src = url; $('entrybg').hidden = false; }; img.src = url;
     }).catch(() => {});
     await Promise.all(['aden', 'chloe'].flatMap(kid => LEVELS.map(async l => {
-      const r = await fetch(`/api/badge?kid=${kid}&level=${l.name.toLowerCase()}`, { headers: { Authorization: 'Bearer ' + session.access_token } });
+      const r = await fetch(`/api/badge?v=${PICV}&kid=${kid}&level=${l.name.toLowerCase()}`, { headers: { Authorization: 'Bearer ' + session.access_token } });
       if (r.ok) (kid === 'chloe' ? S.cbadges : S.badges)[l.name] = URL.createObjectURL(await r.blob());
     })));
   } catch (e) { /* fall back to emoji badges */ }
