@@ -59,11 +59,16 @@ let actx = null;
 const sfxOn = () => store.get(SFX_KEY) !== 'off';
 let sfxOut = null;
 function audioReady() {
-  actx = actx || new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }); if (actx.state === 'suspended') actx.resume();
+  actx = actx || new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 0 }); if (actx.state === 'suspended') actx.resume();
   if (!sfxOut) {  // a gentle limiter so big celebrations never get harsh or too loud
     const comp = actx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 6;
     const echo = actx.createDelay(); echo.delayTime.value = 0.13; const fb = actx.createGain(); fb.gain.value = 0.22; const wet = actx.createGain(); wet.gain.value = 0.25;
     sfxOut = actx.createGain(); sfxOut.connect(comp); sfxOut.connect(echo); echo.connect(fb).connect(echo); echo.connect(wet).connect(comp); comp.connect(actx.destination);
+    // Keep the speakers awake: many computers power the audio down after a moment of silence,
+    // which delays the start of the next sound. A far-too-quiet-to-hear tone prevents that.
+    const keep = actx.createOscillator(), kg = actx.createGain(); keep.frequency.value = 30; kg.gain.value = 0.00006;
+    keep.connect(kg).connect(actx.destination); keep.start();
+    document.addEventListener('visibilitychange', () => { if (document.hidden) actx.suspend(); else if (sfxOn()) actx.resume(); });
   }
 }
 function tone(freq, start, dur, type = 'sine', vol = 0.18, slideTo = null, attack = 0.015) {
@@ -144,6 +149,8 @@ function fillVoices() {
   const cur = pickVoice();
   sel.innerHTML = voiceList.length ? voiceList.map(v => `<option value="${esc(v.name)}"${cur && v.name === cur.name ? ' selected' : ''}>${esc(v.name)}${isSmooth(v) ? ' ★ smooth' : ''}</option>`).join('') : '<option>No voices found yet</option>';
   document.getElementById('sfxon').checked = sfxOn();
+  const lat = document.getElementById('sfxlat');
+  if (lat) { if (actx) { const ms = Math.round(((actx.baseLatency || 0) + (actx.outputLatency || 0)) * 1000); lat.textContent = `Sound delay on this device: about ${ms} ms${ms > 120 ? ' (high: Bluetooth speakers or headphones often add this. Wired or built-in speakers are faster.)' : ' (good)'}`; } else lat.textContent = 'Click anywhere once, then reopen Settings to see the sound delay on this device.'; }
   document.getElementById('voiceon').checked = voiceOn();
   document.getElementById('voicerate').value = parseFloat(store.get(RATE_KEY)) || 0.92;
   const smooth = voiceList.some(isSmooth), ios = /iPad|iPhone|Macintosh/.test(navigator.userAgent) && 'ontouchend' in document;
