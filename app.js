@@ -93,6 +93,16 @@ function sfx(kind) {
     audioReady();
     if (kind === 'yes') { tone(1046.5, 0, 0.16, 'triangle'); tone(1318.5, 0.09, 0.18, 'triangle'); tone(1568, 0.18, 0.32, 'triangle', 0.16); return 0.4; }
     if (kind === 'no') { tone(330, 0, 0.18, 'sine', 0.16, 262); tone(247, 0.17, 0.26, 'sine', 0.14, 196); return 0.4; }
+    if (kind === 'hover') { tone(1568, 0, 0.1, 'triangle', 0.14); tone(2093, 0.05, 0.16, 'triangle', 0.12); return 0.2; }   // tiny sparkle
+    if (kind === 'open') {   // magic door: soft whoosh + rising chime
+      const len = Math.floor(actx.sampleRate * 0.6), buf = actx.createBuffer(1, len, actx.sampleRate), d = buf.getChannelData(0);
+      for (let k = 0; k < len; k++) d[k] = (Math.random() * 2 - 1) * Math.sin(Math.PI * k / len);
+      const src = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain(), t = actx.currentTime;
+      f.type = 'bandpass'; f.Q.value = 1.2; f.frequency.setValueAtTime(400, t); f.frequency.exponentialRampToValueAtTime(3200, t + 0.55); g.gain.value = 0.16;
+      src.buffer = buf; src.connect(f).connect(g).connect(sfxOut); src.start(t);
+      [784, 988, 1175, 1568].forEach((fr, k) => tone(fr, 0.12 + k * 0.07, 0.35, 'triangle', 0.12)); sparkle(0.4, 5, 0.05);
+      return 0.9;
+    }
     if (kind === 'lvl0') {   // Starter: simple "ta-da"
       tone(784, 0, 0.18, 'triangle', 0.18); tone(1046.5, 0.18, 0.5, 'triangle', 0.18); return 0.8;
     }
@@ -116,6 +126,12 @@ function sfx(kind) {
   } catch (e) { /* audio not available */ }
   return 0;
 }
+
+// entrance screen: sparkle on hover, magic "open" on click
+let entryHover = null;
+$('entry').addEventListener('mouseover', e => { const h = e.target.closest('.hot'); const key = h ? h.dataset.go : null; if (key && key !== entryHover) sfx('hover'); entryHover = key; });
+$('entry').addEventListener('mouseleave', () => { entryHover = null; });
+$('entry').addEventListener('click', e => { if (e.target.closest('.hot')) sfx('open'); }, true);
 
 function fillVoices() {
   const sel = document.getElementById('voicesel'); if (!sel) return;
