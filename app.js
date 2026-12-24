@@ -1,4 +1,6 @@
-import { GAMES as CGAMES, TOPICS as CTOPICS, gameById as cgameById, courseOfC } from './chlomath.js';
+import { GAMES as CGAMES, TOPICS as CTOPICS, gameById as cgameByIdM, courseOfC } from './chlomath.js';
+import { GAMES as CEGAMES, TOPICS as CETOPICS, gameById as cegameById, courseOfC as courseOfCE } from './chloeng.js';
+const cgameById = id => cgameByIdM(id) || cegameById(id);   // Chloe's math and English games share one game page
 import { EN, EN_TOPICS, enById, enCourse, enCheck } from './english.js';
 import { ART } from './art.js';
 import { CART } from './cart.js';
@@ -177,11 +179,11 @@ const S = { session: null, family: null, kids: {}, parentOK: false, kidOK: {}, p
 
 /* ---------- routing ---------- */
 const names = { eng: 'English & Reading', home: 'Home', aden: "Aden's Academy", math: 'Mathematics', lesson: 'Borrowing from the tens', progress: 'My skills', explore: 'Daily Exploration',
-  chloe: "Chloe's Academy", cact: 'Letters', cmath: 'Math', cgame: 'Math game', viet: 'Tiếng Việt', family: 'Family Lab', pin: 'Grown-ups', parent: 'Parent Center',
+  chloe: "Chloe's Academy", cact: 'Letters', cmath: 'Math', ceng: 'English & Reading', cgame: 'Math game', viet: 'Tiếng Việt', family: 'Family Lab', pin: 'Grown-ups', parent: 'Parent Center',
   report: 'Tutor summaries', settings: 'Settings', scores: 'Scores', kpin: 'Secret number', login: 'Sign in', setup: 'Setup' };
-const parentOf = { eng: 'aden', aden: 'home', math: 'aden', lesson: 'math', progress: 'aden', explore: 'aden', chloe: 'home', cact: 'chloe', cmath: 'chloe', cgame: 'cmath', ccount: 'chloe', viet: 'chloe',
+const parentOf = { eng: 'aden', aden: 'home', math: 'aden', lesson: 'math', progress: 'aden', explore: 'aden', chloe: 'home', cact: 'chloe', cmath: 'chloe', ceng: 'chloe', cgame: 'cmath', ccount: 'chloe', viet: 'chloe',
   family: 'home', pin: 'home', parent: 'home', report: 'parent', settings: 'parent', scores: 'parent', kpin: 'home' };
-const kidOf = { eng: 'aden', aden: 'aden', math: 'aden', lesson: 'aden', progress: 'aden', explore: 'aden', chloe: 'chloe', cact: 'chloe', cmath: 'chloe', cgame: 'chloe', ccount: 'chloe', viet: 'chloe' };
+const kidOf = { eng: 'aden', aden: 'aden', math: 'aden', lesson: 'aden', progress: 'aden', explore: 'aden', chloe: 'chloe', cact: 'chloe', cmath: 'chloe', ceng: 'chloe', cgame: 'chloe', ccount: 'chloe', viet: 'chloe' };
 const parentViews = ['parent', 'report', 'settings', 'scores'];
 
 function show(v) {
@@ -194,10 +196,12 @@ function show(v) {
     if (v === 'kpin') v = 'home';
   }
   if (v === 'lesson') parentOf.lesson = String(S.lessonSkill || '').startsWith('A.EN') && S.lessonMode !== 'placement' ? 'eng' : 'math';
-  document.querySelectorAll('.view').forEach(e => e.classList.toggle('on', e.id === v));
+  if (v === 'cgame') parentOf.cgame = String(S.cGame || '').startsWith('C.EN') ? 'ceng' : 'cmath';
+  const el = v === 'ceng' ? 'cmath' : v;   // Chloe's English uses the same subject page as her math
+  document.querySelectorAll('.view').forEach(e => e.classList.toggle('on', e.id === el));
   const chain = []; let c = v; while (c) { chain.unshift(c); c = parentOf[c]; }
   $('crumbs').innerHTML = (v === 'login' || v === 'setup') ? '' : chain.map((k, i) => i < chain.length - 1 ? `<button data-go="${k}">${names[k]}</button> ›` : `<span>${names[k]}</span>`).join(' ');
-  const start = { kpin: startKpin, pin: resetPin, lesson: startLesson, viet: startViet, cact: startLetters, ccount: () => go('cmath'), cmath: loadCMath, cgame: startCGame, aden: loadAden, chloe: loadChloe, progress: loadProgress,
+  const start = { kpin: startKpin, pin: resetPin, lesson: startLesson, viet: startViet, cact: startLetters, ccount: () => go('cmath'), cmath: () => openCSubject('math'), ceng: () => openCSubject('eng'), cgame: startCGame, aden: loadAden, chloe: loadChloe, progress: loadProgress,
     eng: loadEng, math: loadMath, parent: loadParent, scores: loadScores, report: loadReport, settings: loadSettings, explore: startExplore };
   if (start[v]) start[v]();
   window.scrollTo(0, 0);
@@ -467,14 +471,14 @@ $('tbody').addEventListener('click', e => { const b = e.target.closest('[data-sk
 function stageMoved(view) {
   if (view === 'math') { $('mboard').appendChild($('mtopics')); setMathTitle(); }
   if (view === 'eng') { $('eboard').appendChild($('etopics')); setEngTitle(); }
-  if (view === 'cmath') { $('cmsboard').appendChild($('cmbody')); setCMathTitle(); }
+  if (view === 'cmath' || view === 'ceng') { $('cmsboard').appendChild($('cmbody')); setCMathTitle(); }
 }
 function setMathTitle() {
   const t = mathCat ? CATEGORIES.find(c => c.id === mathCat)?.name || 'Mathematics' : 'Mathematics', el = $('mtitle');
   el.textContent = t; el.classList.toggle('long', t.length > 13 && t.length <= 19); el.classList.toggle('xlong', t.length > 19);
 }
 function setCMathTitle() {
-  const t = cmTopic ? CTOPICS.find(x => x.id === cmTopic)?.name || 'Mathematics' : 'Mathematics', el = $('cmstitle');
+  const C = CSUB(), t = cmTopic ? C.topics.find(x => x.id === cmTopic)?.name || C.title : C.title, el = $('cmstitle');
   el.textContent = t; el.classList.toggle('long', t.length > 13 && t.length <= 19); el.classList.toggle('xlong', t.length > 19);
 }
 $('cmsback').onclick = () => { if (cmTopic) { cmTopic = null; drawCMath(); $('cmsboard').scrollTop = 0; } else go('chloe'); };
@@ -971,7 +975,7 @@ async function loadProgress() {
 }
 
 /* ---------- Chloe ---------- */
-const cd = [['Letters', '#ff8fab', 'cact'], ['Numbers', '#7cc6ff', 'cmath'], ['Shapes & Colors', '#ffc94d'], ['Words & Feelings', '#c9a7ff'], ['World & Animals', '#6fd6a0'], ['Stories & Songs', '#ff9f80']];
+const cd = [['Letters', '#ff8fab', 'ceng'], ['Numbers', '#7cc6ff', 'cmath'], ['Shapes & Colors', '#ffc94d'], ['Words & Feelings', '#c9a7ff'], ['World & Animals', '#6fd6a0'], ['Stories & Songs', '#ff9f80']];
 $('cdoors').innerHTML = cd.map(d => `<button class="cdoor" style="background:${d[1]}" data-say="${d[0]}" ${d[2] ? `data-go="${d[2]}"` : `data-soon="${d[0]}"`}><svg class="cart" viewBox="0 0 100 100" aria-hidden="true" font-family="Fredoka,sans-serif">${CART[d[0] === 'Tiếng Việt' ? 'Languages' : d[0]]}</svg>${d[0]}</button>`).join('');
 
 const LETTERS = 'ABCDEFGHIJKLMNOPRSTW'.split('');
@@ -997,10 +1001,16 @@ $('opts').addEventListener('click', e => {
 });
 
 /* ---------- Chloe's classroom: missions, completed today, progress, stars ---------- */
+// Chloe's missions mix subjects: 3 math + 2 English, alternating
 function cBuildPlan(pr, start) {
+  const m = cBuildFor(pr, start, CGAMES, CTOPICS, courseOfC, 3), e = cBuildFor(pr, start, CEGAMES, CETOPICS, courseOfCE, 2), out = [];
+  while (m.length || e.length) { if (m.length) out.push(m.shift()); if (e.length) out.push(e.shift()); }
+  return out;
+}
+function cBuildFor(pr, start, CGAMES, CTOPICS, courseOfC, N) {
   const P = Object.fromEntries(pr.map(p => [p.skill_id, p])), pick = [];
   const stage = id => (P[id] ? P[id].stage : 1), earlier = id => P[id] && new Date(P[id].updated_at) < start;
-  const add = id => { if (pick.length < PLAN_N && !pick.includes(id)) pick.push(id); };
+  const add = id => { if (pick.length < N && !pick.includes(id)) pick.push(id); };
   CGAMES.filter(g => P[g.id] && stage(g.id) < 4 && earlier(g.id)).slice(0, 2).forEach(g => add(g.id));
   const used = new Set(pick.map(id => cgameById(id).cat));
   const open = CGAMES.filter(g => stage(g.id) < 4), near = open.length ? open[0].seq + 8 : 99;  // stay close to where she is
@@ -1017,7 +1027,7 @@ async function cTodayPlan() {
   const read = async () => (await sb.from('daily_plans').select('steps').eq('child_id', child.id).eq('plan_date', key).maybeSingle()).data;
   let steps = (await read())?.steps;
   if (!Array.isArray(steps) || !steps.length) {
-    const { data: pr } = await sb.from('skill_progress').select('skill_id,stage,updated_at').eq('child_id', child.id).like('skill_id', 'C.NU.%');
+    const { data: pr } = await sb.from('skill_progress').select('skill_id,stage,updated_at').eq('child_id', child.id).like('skill_id', 'C.%');
     steps = cBuildPlan(pr || [], start);
     await sb.from('daily_plans').upsert({ child_id: child.id, plan_date: key, steps }, { onConflict: 'child_id,plan_date', ignoreDuplicates: true });
     const again = (await read())?.steps; if (Array.isArray(again) && again.length) steps = again;
@@ -1065,13 +1075,18 @@ const emojiBadge = (l, big) => S.cbadges[l.name]
   ? `<span class="lvlpic${big ? ' big' : ''}" title="${l.name} level"><img src="${S.cbadges[l.name]}" alt="${l.name} level"><b style="color:${l.color}">${l.name}</b></span>`
   : `<span class="lvlb${big ? ' big' : ''}" style="background:${l.color}">${l.icon} ${l.name}</span>`;
 const cmStars = st => st >= 5 ? '⭐⭐⭐' : st >= 4 ? '⭐⭐' : st >= 3 ? '⭐' : '';
-let cmProg = {}, cmBest = {}, cmTopic = null;
-const cmNext = () => CGAMES.find(g => (cmProg[g.id] || 1) < 4) || CGAMES.find(g => (cmProg[g.id] || 1) < 5) || CGAMES[0];
+let cmProg = {}, cmBest = {}, cmTopic = null, cmSubj = 'math';
+const CSUB = () => cmSubj === 'eng'
+  ? { topics: CETOPICS, course: courseOfCE, games: CEGAMES, title: 'English & Reading', short: 'Reading', like: 'C.EN.%', hello: "Let's play with letters and words!", view: 'ceng' }
+  : { topics: CTOPICS, course: courseOfC, games: CGAMES, title: 'Mathematics', short: 'Math', like: 'C.NU.%', hello: "Let's do math!", view: 'cmath' };
+const cSpeak = t => say(t, null, cmSubj === 'eng');   // Chloe can't read: her English always talks, even with voice-over off
+function openCSubject(sub) { if (cmSubj !== sub) { cmSubj = sub; cmTopic = null; cmProg = {}; cmBest = {}; } loadCMath(); }
+const cmNext = () => { const G = CSUB().games; return G.find(g => (cmProg[g.id] || 1) < 4) || G.find(g => (cmProg[g.id] || 1) < 5) || G[0]; };
 async function loadCMath() {
   if (S.kids.chloe) {
     const [{ data: pr }, { data: sc }] = await Promise.all([
-      sb.from('skill_progress').select('skill_id,stage').eq('child_id', S.kids.chloe.id).like('skill_id', 'C.NU.%'),
-      sb.from('session_scores').select('skill_id,correct,answered').eq('child_id', S.kids.chloe.id).like('skill_id', 'C.NU.%')]);
+      sb.from('skill_progress').select('skill_id,stage').eq('child_id', S.kids.chloe.id).like('skill_id', CSUB().like),
+      sb.from('session_scores').select('skill_id,correct,answered').eq('child_id', S.kids.chloe.id).like('skill_id', CSUB().like)]);
     cmProg = Object.fromEntries((pr || []).map(p => [p.skill_id, p.stage]));
     cmBest = {}; (sc || []).forEach(r => { cmBest[r.skill_id] = bestRow([cmBest[r.skill_id], r].filter(Boolean)); });
   }
@@ -1081,35 +1096,37 @@ async function loadCMath() {
 }
 function drawCMath(greet) {
   if (typeof setCMathTitle === 'function') setCMathTitle();
-  const nx = cmNext();
+  const nx = cmNext(), C = CSUB();
   if (!cmTopic) {
-    $('cmtitle').textContent = 'Math';
-    $('cmback').dataset.say = 'Back'; $('cmhelp').dataset.say = 'Pick a picture to play a math game. Or tap the yellow button to play the next game!';
-    $('cmbody').innerHTML = `<div class="cm-topics">${CTOPICS.map(t => { const list = courseOfC(t.id), done = list.filter(g => (cmProg[g.id] || 1) >= 5).length;
+    $('cmtitle').textContent = C.short;
+    $('cmback').dataset.say = 'Back'; $('cmhelp').dataset.say = `Pick a picture to play a ${C.short.toLowerCase()} game. Or tap the yellow button to play the next game!`;
+    $('cmbody').innerHTML = `<div class="cm-topics">${C.topics.map(t => { const list = C.course(t.id), done = list.filter(g => (cmProg[g.id] || 1) >= 5).length;
       return `<button class="cm-topic" style="background:${t.color}" data-topic="${t.id}" data-say="${esc(t.name)}"><span class="ic">${t.icon}</span>${esc(t.name)}<small>${list.length} games · ${done} mastered</small></button>`; }).join('')}</div>`;
-    if (greet) setTimeout(() => { if ($('cmath').classList.contains('on')) say(`Let's do math! Tap the yellow button to play ${nx.name}.`); }, 300);
+    if (greet) setTimeout(() => { if ($('cmath').classList.contains('on')) cSpeak(`${C.hello} Tap the yellow button to play ${nx.name}.`); }, 300);
   } else {
-    const t = CTOPICS.find(x => x.id === cmTopic), list = courseOfC(cmTopic);
+    const t = C.topics.find(x => x.id === cmTopic), list = C.course(cmTopic);
     $('cmtitle').textContent = `${t.icon} ${t.name}`;
-    $('cmback').dataset.say = 'Back to all math'; $('cmhelp').dataset.say = `${t.name}. Tap a game to play. Start at number one!`;
+    $('cmback').dataset.say = `Back to all ${C.short.toLowerCase()}`; $('cmhelp').dataset.say = `${t.name}. Tap a game to play. Start at number one!`;
     $('cmbody').innerHTML = `<div class="cm-steps">${list.map((g, i) => { const st = cmProg[g.id] || 1, b = cmBest[g.id], lv = b ? cLevel(g, b.correct, b.answered) : null;
       return `<button class="cm-step${g === nx ? ' next' : ''}" data-game="${g.id}" data-say="${esc(g.name)}"><span class="num">${i + 1}</span><span class="ic">${g.icon}</span><span class="nm">${esc(g.name)}<small>${g.grade === 'G1' ? 'Grade 1' : g.grade === 'K' ? 'Kindergarten' : 'Pre-K'}${b ? ` · best ${b.correct} 🏆` : ''}</small></span><span class="rt">${lv ? emojiBadge(lv) : ''}<span class="st">${cmStars(st)}</span></span></button>`; }).join('')}</div>`;
   }
 }
 $('cmback').onclick = () => { if (cmTopic) { cmTopic = null; drawCMath(); } else go('chloe'); };
-$('cmhelp').onclick = () => say($('cmhelp').dataset.say);
+$('cmhelp').onclick = () => cSpeak($('cmhelp').dataset.say);
 $('cmbody').addEventListener('click', e => { const t = e.target.closest('[data-topic]'); if (t) { cmTopic = t.dataset.topic; drawCMath(); window.scrollTo(0, 0); $('cmsboard').scrollTop = 0; } });
 document.addEventListener('click', e => { const b = e.target.closest('#cmath [data-game]'); if (b) { S.cGame = b.dataset.game; go('cgame'); } });
 
 let cgG = null, cgQ = null, cgScore = 0, cgAnswered = 0, cgTries = 0, cgLock = false, cgEnd = 0, cgTick = null, cgOver = true, cgLast = '';
 function startCGame() {
   cgG = cgameById(S.cGame) || cmNext(); clearInterval(cgTick); cgOver = true;
+  if (cgG.id.startsWith('C.EN') !== (cmSubj === 'eng')) { cmSubj = cgG.id.startsWith('C.EN') ? 'eng' : 'math'; cmTopic = null; }
+  document.querySelectorAll('#cgame [data-go="cmath"], #cgame [data-go="ceng"]').forEach(b => { b.dataset.go = CSUB().view; });
   names.cgame = cgG.name; const cr = document.querySelector('#crumbs span'); if (cr) cr.textContent = cgG.name;
   $('cgtimer').hidden = true; $('cgplayarea').hidden = true; $('cgend').hidden = true; $('cgtip').hidden = false; $('cgnext').hidden = true;
   $('cgtiptag').textContent = `${cgG.icon} ${cgG.name} · Trick of the day`;
   $('cgtiptitle').textContent = cgG.trick.title; $('cgtippic').innerHTML = cgG.trick.pic; $('cgtipsay').textContent = cgG.trick.say;
   loadCBoard();
-  setTimeout(() => { if ($('cgame').classList.contains('on') && cgOver) say(cgG.trick.title + '. ' + cgG.trick.say); }, 300);
+  setTimeout(() => { if ($('cgame').classList.contains('on') && cgOver) cSpeak(cgG.trick.title + '. ' + cgG.trick.say); }, 300);
 }
 async function loadCBoard(justId) {
   if (!S.kids.chloe) return;
@@ -1135,10 +1152,10 @@ function drawCQ() {
   $('cgsay').textContent = q.say; $('cgshow').innerHTML = q.show; $('cgfb').textContent = '';
   $('cgopts').className = q.line ? 'cm-nlbtns' : 'opts';
   $('cgopts').innerHTML = q.opts.map(o => `<button class="opt${o.wide ? ' wide' : ''}${!q.line && !/^\d+$/.test(o.v) && !o.wide ? ' pic' : ''}" data-v="${esc(o.v)}" aria-label="${esc(o.say)}">${o.html}</button>`).join('');
-  if (q.countHint) { let c = 0; $('cgshow').querySelectorAll('.cm-row.count span').forEach(sp => sp.onclick = () => { if (sp.classList.contains('tap')) return; c++; sp.dataset.n = c; sp.classList.add('tap'); say(String(c)); }); }
-  setTimeout(() => { if (!cgOver) say(q.say); }, 200);
+  if (q.countHint) { let c = 0; $('cgshow').querySelectorAll('.cm-row.count span').forEach(sp => sp.onclick = () => { if (sp.classList.contains('tap')) return; c++; sp.dataset.n = c; sp.classList.add('tap'); cSpeak(String(c)); }); }
+  setTimeout(() => { if (!cgOver) cSpeak(q.say); }, 200);
 }
-$('cgagain').onclick = () => { if (!cgOver && cgQ) say(cgQ.say); else if (cgG) say(cgG.trick.say); };
+$('cgagain').onclick = () => { if (!cgOver && cgQ) cSpeak(cgQ.say); else if (cgG) cSpeak(cgG.trick.say); };
 function cgMark(ok, b) { b.querySelectorAll('.cm-mk').forEach(x => x.remove()); const m = document.createElement('span'); m.className = 'cm-mk ' + (ok ? 'yes' : 'no'); m.textContent = ok ? '✓' : '✗'; b.appendChild(m); }
 $('cgopts').addEventListener('click', e => {
   const b = e.target.closest('.opt'); if (!b || cgLock || cgOver) return;
@@ -1147,13 +1164,13 @@ $('cgopts').addEventListener('click', e => {
   cgTries++; cgMark(ok, b); sfx(ok ? 'yes' : 'no');
   if (ok) {
     cgLock = true; b.classList.add('yes'); cgAnswered++; if (cgTries === 1) cgScore++;
-    $('cgfb').textContent = cgTries === 1 ? 'Yay! ⭐' : 'You got it! 💛'; setTimeout(() => !cgOver && say(q.yes), 350); cgTickFn();
+    $('cgfb').textContent = cgTries === 1 ? 'Yay! ⭐' : 'You got it! 💛'; setTimeout(() => !cgOver && cSpeak(q.yes), 350); cgTickFn();
     setTimeout(() => { if (!cgOver) drawCQ(); }, 1500);
   } else {
     b.classList.add('wrongpick'); b.classList.remove('no'); void b.offsetWidth; b.classList.add('no');
     try { navigator.vibrate && navigator.vibrate(120); } catch (er) {}
-    if (cgTries >= 2) { const r = [...$('cgopts').children].find(x => x.dataset.v === q.answer); r && r.classList.add('glow'); $('cgfb').textContent = '✗ Look at the glowing one 💛'; say(q.countHint ? "Oops! Tap each one to count. Then pick the glowing one." : 'Oops! Look at the glowing one.'); }
-    else { $('cgfb').textContent = '✗ Oops! Try again 💛'; say(q.countHint ? "Oops! Tap each one and count again." : 'Oops! Try again.'); }
+    if (cgTries >= 2) { const r = [...$('cgopts').children].find(x => x.dataset.v === q.answer); r && r.classList.add('glow'); $('cgfb').textContent = '✗ Look at the glowing one 💛'; cSpeak(q.countHint ? "Oops! Tap each one to count. Then pick the glowing one." : 'Oops! Look at the glowing one.'); }
+    else { $('cgfb').textContent = '✗ Oops! Try again 💛'; cSpeak(q.countHint ? "Oops! Tap each one and count again." : 'Oops! Try again.'); }
   }
 });
 async function endCGame() {
@@ -1173,7 +1190,7 @@ async function endCGame() {
   $('cglevel').innerHTML = `<div class="lvlend">${up ? '<div class="lvlup">⬆️ Level up!</div>' : ''}${S.cbadges[topLv.name] ? emojiBadge(topLv, true) : `<span class="lvlb huge" style="background:${topLv.color}">${topLv.icon} ${topLv.name}</span>`}<small>${esc(nextText(topLv))}</small></div>`;
   $('cgbest').textContent = cgScore > best ? (prev.length ? `New best! Before it was ${best} 🏆` : 'Your first score! 🏆') : `Your best is ${best}. Keep going!`;
   const wait = sfx('lvl' + topLv.idx);
-  setTimeout(() => say(`Time's up! You got ${cgScore} right! ${up ? `Level up! You are ${topLv.name}!` : `You are ${topLv.name}!`} ${cgScore > best && prev.length ? 'New best score!' : ''}`), wait * 1000 + 200);
+  setTimeout(() => cSpeak(`Time's up! You got ${cgScore} right! ${up ? `Level up! You are ${topLv.name}!` : `You are ${topLv.name}!`} ${cgScore > best && prev.length ? 'New best score!' : ''}`), wait * 1000 + 200);
   if (cgScore > 0) giveStar('chloe', `${cgG.name}: ${cgScore} right in 5 minutes`, cgScore > best ? 'improvement' : 'effort');
 }
 $('cgplay').onclick = () => $('cggo').click();
@@ -1283,7 +1300,7 @@ const tgtRows = (list, gradeOf) => `<table class="tgt"><thead><tr><th>Activity</
 function renderTargets() {
   const aden = CATEGORIES.map(c => { const list = courseOf(c.id); if (!list.length) return '';
     return `<details><summary><b>${esc(c.symbol)} ${esc(c.name)}</b> <small class="note">${list.length} ${list.length === 1 ? 'activity' : 'activities'}</small></summary>${tgtRows(list, sk => 'Grade ' + sk.grade)}</details>`; }).join('');
-  const chloe = CTOPICS.map(t => { const list = courseOfC(t.id);
+  const chloe = [...CTOPICS.map(t => [t, courseOfC(t.id)]), ...CETOPICS.map(t => [t, courseOfCE(t.id)])].map(([t, list]) => {
     return `<details><summary><b>${t.icon} ${esc(t.name)}</b> <small class="note">${list.length} games</small></summary>${tgtRows(list, g => g.grade === 'G1' ? 'Grade 1' : g.grade === 'K' ? 'Kindergarten' : 'Pre-K')}</details>`; }).join('');
   $('tgtbox').innerHTML = `${S.kids.aden ? `<h3>${esc(S.kids.aden.first_name)}</h3>${aden}` : ''}${S.kids.chloe ? `<h3 style="margin-top:16px">${esc(S.kids.chloe.first_name)}</h3>${chloe}` : ''}`;
 }
