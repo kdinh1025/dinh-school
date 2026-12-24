@@ -406,7 +406,7 @@ async function loadToday(plan = []) {
 
   const nDone = plan.filter(p => p.done).length;
   const planHTML = plan.length ? `<h2 style="margin:0 0 10px">Today's ${plan.length} <small style="font-size:15px;font-weight:600;opacity:.6;margin-left:6px">${esc($('tdate').textContent)} · ${nDone} of ${plan.length} done${nDone === plan.length ? ' 🎉' : ''}</small></h2>
-    <div class="tplan">${plan.map((p, i) => `<button class="tpi${p.done ? ' done' : ''}${p === planNext(plan) ? ' next' : ''}" data-skill="${p.sk.id}"><span class="ck">${p.done ? '✓' : i + 1}</span><span><b>${esc(p.sk.name)}</b><small>${esc(CATEGORIES.find(c => c.id === p.sk.cat)?.name || 'Math')} · Grade ${p.sk.grade}</small></span></button>`).join('')}</div>` : '';
+    <div class="tplan">${plan.map((p, i) => `<button class="tpi${p.done ? ' done' : ''}${p === planNext(plan) ? ' next' : ''}" data-skill="${p.sk.id}"><span class="ck">${p.done ? '✓' : i + 1}</span><span><b>${esc(p.sk.name)}</b></span></button>`).join('')}</div>` : '';
   if (!rows.length) {
     $('tbody').innerHTML = planHTML + `<div class="tempty"><b>No rounds yet today.</b><br>${qn ? `You answered ${qn} questions so far. ` : ''}Start with number 1 above to earn your first badge of the day!</div>`;
     return;
@@ -416,7 +416,7 @@ async function loadToday(plan = []) {
   const badges = Object.values(top).sort((a, b) => b.lv.idx - a.lv.idx);
   $('tbody').innerHTML = planHTML + `<h3 style="margin:14px 0 8px">Completed today</h3>
     <div class="tlist">${rows.slice().reverse().map(x => `<div class="trow"><span class="tm">${new Date(x.r.created_at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</span>
-      <span class="nm"><b>${esc(x.sk.name)}${x.up ? '<span class="ttag up">⬆ Level up!</span>' : ''}${x.best && !x.first ? '<span class="ttag best">🏆 New best</span>' : ''}</b><small>${esc(CATEGORIES.find(c => c.id === x.sk.cat)?.name || 'Math')} · Grade ${x.sk.grade}</small></span>
+      <span class="nm"><b>${esc(x.sk.name)}${x.up ? '<span class="ttag up">⬆ Level up!</span>' : ''}${x.best && !x.first ? '<span class="ttag best">🏆 New best</span>' : ''}</b></span>
       <span class="sc">${x.r.correct}<small style="font-size:12px;font-weight:600;opacity:.6"> / ${x.r.answered}</small></span>${lvlBadge(x.lv)}</div>`).join('')}</div>`;
 }
 
