@@ -124,9 +124,10 @@ h1,h2{line-height:1.08;margin:0}
           <div><small id="cont1">Next up in Math</small><big id="cont2">Take the placement check</big><small id="cont3">Find your starting level</small></div>
           <button class="go" id="contgo">Start →</button>
         </section>
-        <section class="panel">
-          <h2>Today's mission</h2>
-          <div class="path" id="apath"></div>
+        <section class="panel tday">
+          <h2>Today <small id="tdate"></small></h2>
+          <div class="tstats" id="tstats"></div>
+          <div id="tbody"></div>
         </section>
         <section class="panel">
           <h2>Subjects</h2>
@@ -727,6 +728,27 @@ h1,h2{line-height:1.08;margin:0}
 .lvlend{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
 .lvlup{font-size:26px;font-weight:900;color:#ff5d8f;animation:badgepop .5s ease-out}
 .lvlend .lvlpic.big img{width:200px;height:200px;animation:badgepop .6s ease-out}
+</style>
+<style>
+.tday h2 small{font-size:15px;font-weight:600;opacity:.6;margin-left:6px}
+.tstats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:10px 0 14px}
+.tstat{background:#f0f7ff;border:3px solid #cfe6ff;border-radius:16px;padding:10px;text-align:center;color:#1d2b4f}
+.tstat b{display:block;font-size:30px;line-height:1.1}.tstat small{font-size:13px;opacity:.75}
+@media (max-width:640px){.tstats{grid-template-columns:repeat(2,1fr)}}
+.tbadges{display:flex;gap:14px;flex-wrap:wrap;margin:4px 0 14px}
+.tbadge{display:flex;flex-direction:column;align-items:center;gap:4px;width:118px;text-align:center;font-size:13px;color:#1d2b4f}
+.tbadge .lvlpic img{width:96px;height:96px}.tbadge .lvlpic b{display:none}
+.tbadge .lvlb{font-size:14px}
+.tlist{display:flex;flex-direction:column;gap:8px}
+.trow{display:grid;grid-template-columns:auto 1fr auto auto;gap:12px;align-items:center;background:#fff;border:2px solid #e6eefc;border-radius:14px;padding:8px 12px;color:#1d2b4f}
+.trow .tm{font-size:13px;opacity:.6;min-width:62px}
+.trow .nm b{display:block}.trow .nm small{opacity:.7}
+.trow .sc{font-weight:800;font-size:20px}
+.trow .lvlpic img{width:46px;height:46px}.trow .lvlpic b{display:none}
+.ttag{display:inline-block;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:700;margin-left:6px}
+.ttag.up{background:#ffe066;color:#5c3d00}.ttag.best{background:#d3f9d8;color:#1b5e20}
+.tempty{background:#f0f7ff;border:3px dashed #cfe6ff;border-radius:16px;padding:18px;text-align:center;color:#1d2b4f}
+.tempty .go{margin-top:10px}
 </style>
 <!-- SOON DIALOG -->
 <style>

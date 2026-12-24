@@ -332,8 +332,6 @@ async function askTutor(kid, subject, messages, convo) {
 function bubble(box, who, text) { const d = document.createElement('div'); d.className = 'msg ' + (who === 'user' ? 'k' : 't'); d.textContent = text; box.append(d); box.scrollTop = box.scrollHeight; return d; }
 
 /* ---------- Aden dashboard ---------- */
-const mission = [['Warm-up', 'Mental math', 0], ['Math', 'Next math lesson', 'math'], ['Reading', 'Read a book for 15 minutes', 0, 1], ['Explore', 'Ask a curiosity question', 'explore']];
-$('apath').innerHTML = mission.map(m => `<button class="step ${m[3] ? 'off' : ''}" ${m[2] ? `data-go="${m[2]}"` : `data-soon="${m[0]}: ${m[1]}"`}><small>${m[0]}${m[3] ? ' · offline' : ''}</small>${m[1]}</button>`).join('');
 const subs = [['', 'Mathematics', 'math', '#ff7b54'], ['', 'English & Reading', 0, '#4ea8ff'], ['', 'Science', 0, '#2ec4b6'], ['', 'World', 0, '#43aa8b'], ['', 'Coding & Tech', 0, '#7b61ff'], ['', 'Logic & Puzzles', 0, '#f15bb5'], ['', 'Life Skills', 0, '#80b918'], ['', 'Daily Exploration', 'explore', '#3a86ff']];
 $('asubs').innerHTML = subs.map(s => `<button class="sub" style="background:${s[3]}" ${s[2] ? `data-go="${s[2]}"` : `data-soon="${s[1]}"`}><svg class="art" viewBox="0 0 100 100" aria-hidden="true" font-family="Figtree,sans-serif">${ART[s[1]]}</svg><span>${s[1]}</span><div class="p"><b style="width:0%"></b></div></button>`).join('');
 async function loadAden() {
@@ -343,8 +341,46 @@ async function loadAden() {
   const n = (data || []).length;
   $('astars').textContent = `⭐ ${n} star${n === 1 ? '' : 's'} this week`;
   if (n) $('anewest').textContent = '⭐ ' + data[0].label;
+  loadToday();
   const pm = await mathProgress();
   if (Object.keys(pm).length) { const nx = nextSkill(pm); $('cont1').textContent = 'Next up in Math'; $('cont2').textContent = nx.name; $('cont3').textContent = `Grade ${nx.grade} · ${STAGES[pm[nx.id] || 1]}`; $('contgo').textContent = 'Continue →'; }
+}
+
+/* ---------- Today dashboard (what Aden finished today) ---------- */
+async function loadToday() {
+  const child = S.kids.aden; if (!child) return;
+  const start = new Date(); start.setHours(0, 0, 0, 0);
+  $('tdate').textContent = start.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
+  const [{ data: sc }, { data: rw }, { count: qn }] = await Promise.all([
+    sb.from('session_scores').select('id,skill_id,correct,answered,created_at').eq('child_id', child.id).order('created_at', { ascending: true }).limit(1000),
+    sb.from('rewards').select('id').eq('child_id', child.id).gte('created_at', start.toISOString()),
+    sb.from('attempts').select('id', { count: 'exact', head: true }).eq('child_id', child.id).gte('created_at', start.toISOString())]);
+  const all = sc || [], today = all.filter(r => new Date(r.created_at) >= start);
+  // walk every round in order to know which ones today were a new best or a level up
+  const bestSoFar = {}, rows = [];
+  for (const r of all) {
+    const sk = byId[r.skill_id]; if (!sk) continue;
+    const prev = bestSoFar[r.skill_id], lv = levelFor(sk, r.correct, r.answered);
+    const prevLv = prev ? levelFor(sk, prev.correct, prev.answered) : null;
+    if (new Date(r.created_at) >= start) rows.push({ r, sk, lv, best: !prev || r.correct > prev.correct, up: prevLv && lv.idx > prevLv.idx, first: !prev });
+    if (!prev || r.correct > prev.correct || (r.correct === prev.correct && r.answered < prev.answered)) bestSoFar[r.skill_id] = r;
+  }
+  const correct = today.reduce((a, r) => a + r.correct, 0);
+  $('tstats').innerHTML = [['🎯', today.length, today.length === 1 ? 'round' : 'rounds'], ['✅', correct, 'correct'], ['⏱', today.length * 5, 'minutes'], ['⭐', (rw || []).length, (rw || []).length === 1 ? 'star' : 'stars']]
+    .map(([i, n, l]) => `<div class="tstat"><b>${i} ${n}</b><small>${l} today</small></div>`).join('');
+  if (!rows.length) {
+    $('tbody').innerHTML = `<div class="tempty"><b>No rounds yet today.</b><br>${qn ? `You answered ${qn} questions so far. ` : ''}Play a 5-minute math round to earn your first badge of the day!<br><button class="go" data-go="math">Go to Math →</button></div>`;
+    return;
+  }
+  // highest badge per activity today
+  const top = {}; rows.forEach(x => { if (!top[x.sk.id] || x.lv.idx > top[x.sk.id].lv.idx) top[x.sk.id] = x; });
+  const badges = Object.values(top).sort((a, b) => b.lv.idx - a.lv.idx);
+  $('tbody').innerHTML = `<h3 style="margin:2px 0 8px">Badges earned today</h3>
+    <div class="tbadges">${badges.map(x => `<div class="tbadge">${lvlBadge(x.lv, true)}<span><b>${esc(x.lv.name)}</b><br>${esc(x.sk.name)}</span></div>`).join('')}</div>
+    <h3 style="margin:2px 0 8px">Completed today</h3>
+    <div class="tlist">${rows.slice().reverse().map(x => `<div class="trow"><span class="tm">${new Date(x.r.created_at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</span>
+      <span class="nm"><b>${esc(x.sk.name)}${x.up ? '<span class="ttag up">⬆ Level up!</span>' : ''}${x.best && !x.first ? '<span class="ttag best">🏆 New best</span>' : ''}</b><small>${esc(CATEGORIES.find(c => c.id === x.sk.cat)?.name || 'Math')} · Grade ${x.sk.grade}</small></span>
+      <span class="sc">${x.r.correct}<small style="font-size:12px;font-weight:600;opacity:.6"> / ${x.r.answered}</small></span>${lvlBadge(x.lv)}</div>`).join('')}</div>`;
 }
 
 /* ---------- Math page ---------- */
