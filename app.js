@@ -1127,8 +1127,8 @@ async function endRound() {
   loadBoard(sk.id, ins && ins.id);
   $('lfb').textContent = score > best ? `New personal best! (Before: ${best}) 🏆` : `Your best for this skill: ${best}. Keep going!`;
   $('lhb').style.display = 'block';
-  const lvWait = sfx('lvl' + topLv.idx) || 1;
-  $('lhb').innerHTML = `<div class="lvlend">${oldLv && nowLv.idx > oldLv.idx ? '<div class="lvlup">⬆️ Level up!</div>' : ''}${lvlBadge(topLv, true)}<div><small>This round: ${nowLv.icon} ${nowLv.name}${topLv !== nowLv ? ` · Your level: ${topLv.icon} ${topLv.name}` : ''}</small><br><small>${esc(nextText(topLv))}</small></div></div>`;
+  const lvWait = sfx('lvl' + nowLv.idx) || 1;   // the sound and badge show what THIS round earned
+  $('lhb').innerHTML = `<div class="lvlend">${oldLv && nowLv.idx > oldLv.idx ? '<div class="lvlup">⬆️ Level up!</div>' : ''}${lvlBadge(nowLv, true)}<div><small>This round: ${nowLv.icon} ${nowLv.name}${topLv !== nowLv ? ` · Your best level: ${topLv.icon} ${topLv.name}` : ''}</small><br><small>${esc(nextText(nowLv))}</small></div></div>`;
   $('lagain').hidden = false; $('lnextb').hidden = true;
   todayPlan().then(plan => { const nx = planNext(plan), n = plan.filter(p => p.done).length;
     const b = $('lnextb'); b.hidden = false;
@@ -1426,16 +1426,16 @@ async function endCGame() {
   const { data: ins } = await sb.from('session_scores').insert({ child_id: S.kids.chloe.id, skill_id: cgG.id, correct: cgScore, answered: cgAnswered, seconds: ROUND }).select('id').single();
   loadCBoard(ins && ins.id);
   $('cgnext').hidden = true;
-  const cWait = (topLv.idx === 3 ? 11.2 : [2.1, 2.8, 3.8][topLv.idx] || 2);
+  const cWait = (nowLv.idx === 3 ? 11.2 : [2.1, 2.8, 3.8][nowLv.idx] || 2);
   cTodayPlan().then(plan => { const nx = plan.find(p => !p.done), b = $('cgnext'); b.hidden = false;
     if (nx) { b.textContent = `▶ Next mission: ${nx.g.icon} ${nx.g.name}`; b.dataset.game = nx.g.id; b.dataset.say = `Next mission: ${nx.g.name}`; }
     else { b.textContent = '🎉 All missions done!'; b.dataset.game = ''; b.dataset.say = 'All missions done!';
       if (plan.some(p => p.g.id === cgG.id)) setTimeout(() => { if ($('cgame').classList.contains('on')) missionParty('chloe', plan.length); }, (cWait || 1) * 1000 + 4500); }
   }).catch(() => {});
-  $('cglevel').innerHTML = `<div class="lvlend">${up ? '<div class="lvlup">⬆️ Level up!</div>' : ''}${S.cbadges[topLv.name] ? emojiBadge(topLv, true) : `<span class="lvlb huge" style="background:${topLv.color}">${topLv.icon} ${topLv.name}</span>`}<small>${esc(nextText(topLv))}</small></div>`;
+  $('cglevel').innerHTML = `<div class="lvlend">${up ? '<div class="lvlup">⬆️ Level up!</div>' : ''}${S.cbadges[nowLv.name] ? emojiBadge(nowLv, true) : `<span class="lvlb huge" style="background:${nowLv.color}">${nowLv.icon} ${nowLv.name}</span>`}${topLv !== nowLv ? `<small class="bestlv">Your best level: ${topLv.icon} ${topLv.name}</small>` : ''}<small>${esc(nextText(nowLv))}</small></div>`;
   $('cgbest').textContent = cgScore > best ? (prev.length ? `New best! Before it was ${best} 🏆` : 'Your first score! 🏆') : `Your best is ${best}. Keep going!`;
-  const wait = sfx('lvl' + topLv.idx);
-  setTimeout(() => cSpeak(`Time's up! You got ${cgScore} right! ${up ? `Level up! You are ${topLv.name}!` : `You are ${topLv.name}!`} ${cgScore > best && prev.length ? 'New best score!' : ''}`), wait * 1000 + 200);
+  const wait = sfx('lvl' + nowLv.idx);
+  setTimeout(() => cSpeak(`Time's up! You got ${cgScore} right! ${up ? `Level up! You are ${nowLv.name}!` : topLv !== nowLv ? `That's ${nowLv.name}. You can get back to ${topLv.name}!` : `You are ${nowLv.name}!`} ${cgScore > best && prev.length ? 'New best score!' : ''}`), wait * 1000 + 200);
   if (cgScore > 0) giveStar('chloe', `${cgG.name}: ${cgScore} right in 5 minutes`, cgScore > best ? 'improvement' : 'effort');
 }
 $('cgplay').onclick = () => $('cggo').click();
