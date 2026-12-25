@@ -1576,6 +1576,22 @@ async function nvMeter() {
       : `This month: ${j.chars.toLocaleString()} of ${j.cap.toLocaleString()} letters used (${j.clips} new sentences).`;
   } catch (e) { el.textContent = ''; }
 }
+/* ---------- stay up to date (the Home Screen app has no refresh button) ---------- */
+// Checks whether a newer version of the site is out (when the app is opened again and every 10 minutes).
+// Reloads by itself, but never in the middle of an activity: then it waits until they're back on a menu page.
+let siteVer = null, updateReady = false;
+const busyNow = () => ['lesson', 'cgame'].some(v => document.getElementById(v)?.classList.contains('on'));
+async function checkUpdate() {
+  try {
+    const r = await fetch('/app.js', { method: 'HEAD', cache: 'no-store' }), v = r.headers.get('etag') || r.headers.get('last-modified');
+    if (!v) return; if (siteVer === null) { siteVer = v; return; }
+    if (v !== siteVer) { updateReady = true; if (!busyNow()) location.reload(); }
+  } catch (e) { /* offline */ }
+}
+checkUpdate(); setInterval(checkUpdate, 10 * 60 * 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
+addEventListener('hashchange', () => { if (updateReady && !busyNow()) location.reload(); });
+$('reloadapp').onclick = () => location.reload();
 $('micon').onchange = e => store.set(MIC_KEY, e.target.checked ? 'on' : 'off');
 $('voiceon').onchange = e => { store.set(VOICE_ON_KEY, e.target.checked ? 'on' : 'off'); if (!e.target.checked) { stopNat(); try { speechSynthesis.cancel(); } catch (er) {} } else say("Hi Chloe! Let's do math together."); };
 $('voicetry').onclick = () => { const was = store.get(VOICE_ON_KEY); store.set(VOICE_ON_KEY, 'on'); say("Hi Chloe! Let's do math together. 3 plus 2 is 5!"); store.set(VOICE_ON_KEY, was || 'off'); };
