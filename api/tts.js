@@ -12,6 +12,8 @@ const MODEL = 'eleven_flash_v2_5';
 const SETTINGS = { stability: 0.55, similarity_boost: 0.75, speed: 0.95 };   // a touch slower than normal for a young listener
 const CAP = Number(process.env.TTS_MONTHLY_CHARS) || 15000;
 const MAX_LEN = 400;
+// the key as saved in Vercel (the parent named it "elevenlab"; the standard name works too)
+const EL_KEY = () => process.env.ELEVENLABS_API_KEY || process.env.elevenlab || process.env.ELEVENLAB || '';
 
 const sb = (token, path, opts = {}) => fetch(`${SUPABASE_URL}${path}`, { ...opts, headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + token, ...(opts.headers || {}) } });
 const monthKey = () => new Date().toISOString().slice(0, 7);
@@ -29,7 +31,7 @@ export default async function handler(req, res) {
 
     if (req.query.usage) {   // for the Parent Center meter
       const u = await usageRow();
-      return res.status(200).json({ enabled: !!process.env.ELEVENLABS_API_KEY, chars: u.chars, clips: u.clips, cap: CAP, month });
+      return res.status(200).json({ enabled: !!EL_KEY(), chars: u.chars, clips: u.clips, cap: CAP, month });
     }
 
     const text = String(req.query.t || '').replace(/\s+/g, ' ').trim();
@@ -45,12 +47,12 @@ export default async function handler(req, res) {
     if (saved.ok) return send(Buffer.from(await saved.arrayBuffer()), 'saved');
 
     // 2) make it once with ElevenLabs, within the monthly limit
-    if (!process.env.ELEVENLABS_API_KEY) return res.status(503).json({ error: 'The ElevenLabs key has not been added in Vercel yet.' });
+    if (!EL_KEY()) return res.status(503).json({ error: 'The ElevenLabs key has not been added in Vercel yet.' });
     const u = await usageRow();
     if (u.chars + text.length > CAP) return res.status(429).json({ error: 'This month\u2019s natural voice limit is used up.' });
     const el = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${VOICE}?output_format=mp3_44100_64`, {
       method: 'POST',
-      headers: { 'xi-api-key': process.env.ELEVENLABS_API_KEY, 'Content-Type': 'application/json', Accept: 'audio/mpeg' },
+      headers: { 'xi-api-key': EL_KEY(), 'Content-Type': 'application/json', Accept: 'audio/mpeg' },
       body: JSON.stringify({ text, model_id: MODEL, voice_settings: SETTINGS })
     });
     if (!el.ok) { const msg = await el.text().catch(() => ''); return res.status(502).json({ error: 'ElevenLabs ' + el.status, detail: msg.slice(0, 200) }); }
