@@ -476,7 +476,7 @@ $('kkeys').addEventListener('click', async e => {
   if (kp.length === 3) {
     const ok = S.kids[who] && (await sha(S.family.id + ':kid:' + kp)) === S.kids[who].pin_hash;
     if (ok) { S.kidOK = { [who]: true }; const t = S.pendingView; setTimeout(() => go(t), 200); }
-    else { $('ksub').textContent = 'Oops, try again'; if (who === 'chloe') say('Oops, try again'); kp = ''; setTimeout(drawK, 300); }
+    else { $('ksub').textContent = 'Oops, try again'; if (who === 'chloe') say("Oops! That's okay. Try again."); kp = ''; setTimeout(drawK, 300); }
   }
 });
 
@@ -1416,7 +1416,7 @@ $('cgopts').addEventListener('click', e => {
     b.classList.add('wrongpick'); b.classList.remove('no'); void b.offsetWidth; b.classList.add('no');
     try { navigator.vibrate && navigator.vibrate(120); } catch (er) {}
     if (cgTries >= 2) { const r = [...$('cgopts').children].find(x => x.dataset.v === q.answer); r && r.classList.add('glow'); $('cgfb').textContent = '✗ Look at the glowing one 💛'; cSpeak(q.countHint ? "Oops! Tap each one to count. Then pick the glowing one." : 'Oops! Look at the glowing one.'); }
-    else { $('cgfb').textContent = '✗ Oops! Try again 💛'; cSpeak(q.countHint ? "Oops! Tap each one and count again." : 'Oops! Try again.'); }
+    else { $('cgfb').textContent = '✗ Oops! Try again 💛'; cSpeak(q.countHint ? "Oops! Tap each one and count again." : "Oops! That's okay. Try again."); }
   }
 });
 async function endCGame() {

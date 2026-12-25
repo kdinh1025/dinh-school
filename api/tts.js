@@ -9,6 +9,9 @@ const SUPABASE_URL = process.env.SUPABASE_URL || 'https://bwkmdrxypsizbmscdlta.s
 const SUPABASE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_1P7n0sB-Ak1B0jlApU7HjA_NMpdRhOX';
 const VOICE = 'nzFihrBIvB34imQBuxub';          // Josh - Teacher for Kids
 const MODEL = 'eleven_flash_v2_5';
+// very short lines ("Oops! Try again.") can end with a stray hum on the fast model; the steadier model makes those
+const SHORT_MODEL = 'eleven_multilingual_v2', SHORT = 40;
+const modelFor = t => t.length < SHORT ? SHORT_MODEL : MODEL;
 const SETTINGS = { stability: 0.55, similarity_boost: 0.75, speed: 0.95 };   // a touch slower than normal for a young listener
 const CAP = Number(process.env.TTS_MONTHLY_CHARS) || 15000;
 const MAX_LEN = 400;
@@ -38,7 +41,7 @@ export default async function handler(req, res) {
     if (!text) return res.status(400).json({ error: 'Nothing to say' });
     if (text.length > MAX_LEN) return res.status(413).json({ error: 'Too long' });
 
-    const hash = crypto.createHash('sha256').update(JSON.stringify([VOICE, MODEL, SETTINGS, text])).digest('hex').slice(0, 40);
+    const hash = crypto.createHash('sha256').update(JSON.stringify([VOICE, modelFor(text), SETTINGS, text])).digest('hex').slice(0, 40);
     const path = `${familyId}/${hash}.mp3`;
     const send = (buf, how) => { res.setHeader('Content-Type', 'audio/mpeg'); res.setHeader('Cache-Control', 'private, max-age=31536000, immutable'); res.setHeader('X-Voice', how); return res.status(200).send(buf); };
 
@@ -53,7 +56,7 @@ export default async function handler(req, res) {
     const el = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${VOICE}?output_format=mp3_44100_64`, {
       method: 'POST',
       headers: { 'xi-api-key': EL_KEY(), 'Content-Type': 'application/json', Accept: 'audio/mpeg' },
-      body: JSON.stringify({ text, model_id: MODEL, voice_settings: SETTINGS })
+      body: JSON.stringify({ text, model_id: modelFor(text), voice_settings: SETTINGS })
     });
     if (!el.ok) { const msg = await el.text().catch(() => ''); return res.status(502).json({ error: 'ElevenLabs ' + el.status, detail: msg.slice(0, 200) }); }
     const audio = Buffer.from(await el.arrayBuffer());
