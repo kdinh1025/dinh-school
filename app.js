@@ -47,12 +47,12 @@ const voiceOn = () => store.get(VOICE_ON_KEY) === 'on';   // off unless a parent
 // Natural voice (Josh, ElevenLabs via /api/tts): each sentence is made once, saved privately, then reused.
 // Falls back to the device voice if it's off, unavailable, over the monthly limit, or slow.
 const NV_KEY = 'dsNatVoice', nvOn = () => store.get(NV_KEY) !== 'off';
-let nvDown = false, nvReq = 0, nvSrc = null, nvGain = null;
+let nvDown = false, nvReq = 0, nvSrc = null, nvGain = null, nvPend = 0;
 const nvCache = new Map();
 const killNat = () => { if (nvSrc) { try { nvSrc.onended = null; nvSrc.stop(); } catch (e) {} nvSrc = null; } };
 function stopNat() { nvReq++; killNat(); }
 async function natSay(t) {
-  const my = ++nvReq;
+  const my = ++nvReq; nvPend = my;
   killNat();   // a new sentence always stops the one still playing, so voices never overlap
   try {
     audioReady();
@@ -65,13 +65,20 @@ async function natSay(t) {
       buf = await actx.decodeAudioData(await r.arrayBuffer());
       nvCache.set(t, buf); if (nvCache.size > 300) nvCache.delete(nvCache.keys().next().value);
     }
+    if (nvPend === my) nvPend = 0;
     if (my !== nvReq) return true;   // something newer was said meanwhile
     if (!nvGain) { nvGain = actx.createGain(); nvGain.gain.value = 1.0; nvGain.connect(actx.destination); }
     if (actx.state !== 'running') actx.resume();
     killNat(); try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
     const src = actx.createBufferSource(); src.buffer = buf; src.connect(nvGain); src.onended = () => { if (nvSrc === src) nvSrc = null; }; src.start(); nvSrc = src;
     return true;
-  } catch (e) { return my === nvReq ? false : true; }
+  } catch (e) { if (nvPend === my) nvPend = 0; return my === nvReq ? false : true; }
+}
+// run fn once the voice has finished (at least minMs from now, at most 7 s), so the next line never cuts the last one off
+function whenQuiet(fn, minMs) {
+  const t0 = performance.now();
+  const tick = () => { const el = performance.now() - t0; let busy = !!nvSrc || !!nvPend; try { busy = busy || (window.speechSynthesis && speechSynthesis.speaking); } catch (e) {} if (!busy || el > 7000) fn(); else setTimeout(tick, 120); };
+  setTimeout(tick, minMs);
 }
 const say = (t, lang, force) => {
   if (!t || (!voiceOn() && !force)) return;
@@ -1411,7 +1418,7 @@ $('cgopts').addEventListener('click', e => {
   if (ok) {
     cgLock = true; b.classList.add('yes'); cgAnswered++; if (cgTries === 1) cgScore++;
     $('cgfb').textContent = cgTries === 1 ? 'Yay! ⭐' : 'You got it! 💛'; setTimeout(() => !cgOver && cSpeak(q.yes), 350); cgTickFn();
-    setTimeout(() => { if (!cgOver) drawCQ(); }, 1500);
+    whenQuiet(() => { if (!cgOver) drawCQ(); }, 1500);
   } else {
     b.classList.add('wrongpick'); b.classList.remove('no'); void b.offsetWidth; b.classList.add('no');
     try { navigator.vibrate && navigator.vibrate(120); } catch (er) {}
