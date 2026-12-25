@@ -49,9 +49,11 @@ const voiceOn = () => store.get(VOICE_ON_KEY) === 'on';   // off unless a parent
 const NV_KEY = 'dsNatVoice', nvOn = () => store.get(NV_KEY) !== 'off';
 let nvDown = false, nvReq = 0, nvSrc = null, nvGain = null;
 const nvCache = new Map();
-function stopNat() { nvReq++; if (nvSrc) { try { nvSrc.stop(); } catch (e) {} nvSrc = null; } }
+const killNat = () => { if (nvSrc) { try { nvSrc.onended = null; nvSrc.stop(); } catch (e) {} nvSrc = null; } };
+function stopNat() { nvReq++; killNat(); }
 async function natSay(t) {
   const my = ++nvReq;
+  killNat();   // a new sentence always stops the one still playing, so voices never overlap
   try {
     audioReady();
     let buf = nvCache.get(t);
@@ -66,7 +68,8 @@ async function natSay(t) {
     if (my !== nvReq) return true;   // something newer was said meanwhile
     if (!nvGain) { nvGain = actx.createGain(); nvGain.gain.value = 1.0; nvGain.connect(actx.destination); }
     if (actx.state !== 'running') actx.resume();
-    const src = actx.createBufferSource(); src.buffer = buf; src.connect(nvGain); src.start(); nvSrc = src;
+    killNat(); try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
+    const src = actx.createBufferSource(); src.buffer = buf; src.connect(nvGain); src.onended = () => { if (nvSrc === src) nvSrc = null; }; src.start(); nvSrc = src;
     return true;
   } catch (e) { return my === nvReq ? false : true; }
 }
